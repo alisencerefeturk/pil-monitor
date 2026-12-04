@@ -1,0 +1,11 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.orchestration-checkpoint.md
+.worktrees/
+.claude/settings.local.json
+
+# Derleme çıktısı (build.ps1 üretir)
+*.exe
+*.pdb
