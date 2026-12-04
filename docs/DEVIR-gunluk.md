@@ -2,6 +2,14 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-05 00:04 — paylaşılan kullanıcıların ajanları için otomatik kurulum
+
+- Kullanıcı isteği: depo paylaşılan kişiler kendi AI ajanlarına verdiğinde kurulum ve cihaz tespiti otomatik yapılsın.
+- Yeni: `install.ps1` (ön koşul denetimi, derleme, `-Autostart` / `-NoStart` / `-Uninstall` / `-Purge`; Run değeri yalnız `-Autostart` ile yazılır), `tools/detect.ps1` (salt okunur destek tablosu, `-Dump` gerçek okuma, `-Json`), `GEMINI.md`, `.github/copilot-instructions.md`.
+- AGENTS.md ikiye bölündü: A. Kurulum (kullanıcının ajanı: adımlar, yapma listesi, sorun giderme) ve B. Geliştirme (eski kurallar). README'ye kurulum bölümü.
+- Doğrulama: temiz klonda Windows PowerShell 5.1 ile `install.ps1 -NoStart` (çıkış 0, Run değeri değişmedi), `detect.ps1` (6 cihaz), `-Dump` (G309 %70, X82 %68, Arctis %67, Game Deck %48 okundu), `-Json` geçerli.
+- Doğrulanmadı: başka bir bilgisayarda ve başka cihazlarla deneme yapılmadı.
+
 ## 2026-12-05 00:0x — Game Deck pili görünmüyordu (düzeltildi)
 
 - Belirti: Game Deck BT ile bağlı, Windows %48 gösteriyor, uygulamada yok.

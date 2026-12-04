@@ -2,13 +2,13 @@
 
 > Yeni oturum (bu makine, başka makine, Codex, ikinci hesap) **önce bunu okur**, sonra [`AGENTS.md`](../AGENTS.md)'ye uyar. Her anlamlı adımdan sonra güncellenir. Geçmiş: [`DEVIR-gunluk.md`](DEVIR-gunluk.md).
 
-**Son güncelleme:** 2026-12-04 23:54 (Europe/Istanbul) — Claude Opus 5.5, ana hesap, ev PC'si
+**Son güncelleme:** 2026-12-05 00:04 (Europe/Istanbul) — Claude Opus 5.5, ana hesap, ev PC'si
 
 ## ▶ BURADAN DEVAM ET
 
 > Yalnız şu anki durum yazılır; en çok ~25 satır, her seferinde üstüne yazılır. Biten iş günlüğe taşınır.
 
-- **Şu an:** Uygulama çalışır durumda; 6 cihaz kaynağı okunuyor. Simgeler: AirPods kullanıcının kendi çizimi, diğerleri Codex gpt-6.2-sol (kullanıcı "AirPods dışı iyi" dedi).
+- **Şu an:** Uygulama çalışır durumda; 6 cihaz kaynağı okunuyor. Simgeler: AirPods kullanıcının kendi çizimi, diğerleri Codex gpt-6.2-sol (kullanıcı "AirPods dışı iyi" dedi). Depo paylaşılan kişilerin ajanlarıyla kurulabilir (AGENTS.md A bölümü, `install.ps1`, `tools/detect.ps1`).
 - **Git:** `main`, `origin/main` ile eşit (GitHub private `alisencerefeturk/pil-monitor`).
 - **Sıradaki adım:** Arctis şarj dolu olduğunda `00 B0` cevabının `[4]` baytını doğrula.
 - **Çalışan işçiler:** yok
