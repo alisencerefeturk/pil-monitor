@@ -63,3 +63,9 @@ Kaldırma: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -U
 ```
 
 Ajan kuralları ve devir notları: [AGENTS.md](AGENTS.md), [docs/](docs/).
+
+## Lisans
+
+[MIT](LICENSE): özgürce kullanabilir, değiştirebilir ve paylaşabilirsiniz; telif satırını koruyun. Yazılım "olduğu gibi" verilir, garanti yoktur.
+
+Apple, AirPods, Logitech, SteelSeries, Sony, DualSense ve diğer marka adları sahiplerinindir; bu proje onlarla bağlantılı değildir.
