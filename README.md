@@ -6,16 +6,26 @@ Kablosuz cihazların pil durumunu tek yerden gösteren Windows 11 sistem tepsisi
 
 ## Desteklenen cihazlar
 
+**Gerçek cihazda doğrulananlar**
+
 | Cihaz | Bağlantı | Okunan |
 |---|---|---|
-| Logitech G309 LIGHTSPEED | LIGHTSPEED alıcı (HID++ 2.0) | yüzde, şarj durumu, pil türü |
-| Attack Shark X82 Pro HE | 2,4 GHz dongle (HID feature) | yüzde |
-| SteelSeries Arctis Nova 7 Gen 2 | dongle (HID) | yüzde, şarj durumu |
-| Sony DualSense | Bluetooth / USB (HID) | seviye, şarj durumu |
-| AirPods Pro 2 | BLE reklamı | sol, sağ, kutu, şarj durumu |
-| Diğer Bluetooth cihazlar | Windows pil özelliği (WMI) | yüzde |
+| Logitech kablosuz fare/klavye (ör. G309 LIGHTSPEED) | Unifying / Bolt / LIGHTSPEED alıcı | yüzde, şarj durumu, pil türü |
+| SteelSeries Arctis Nova 7 Gen 2 | kablosuz alıcı | yüzde, şarj durumu |
+| Sony DualSense | Bluetooth / USB | seviye, şarj durumu |
+| AirPods (Pro 2 doğrulandı; diğer modeller tanınır) | Bluetooth yayını | sol, sağ, kutu, şarj durumu |
+| Attack Shark X82 Pro HE | 2,4 GHz alıcı | yüzde |
+| Pilini Windows'a bildiren her Bluetooth cihazı (kulaklık, klavye, fare, kalem…) | Bluetooth | yüzde |
 
-Ayrıntılar: [docs/PROTOKOLLER.md](docs/PROTOKOLLER.md).
+**Herkese açık protokol belgelerinden eklenenler (henüz test edilmedi; deneyen olursa geri bildirim çok değerli)**
+
+| Grup | Modeller |
+|---|---|
+| Oyun kolları | Xbox (Kablosuz Adaptör / Bluetooth), DualShock 4, DualSense Edge, Switch Pro / Joy-Con (yalnız Steam/BetterJoy tam moddayken) |
+| Kulaklıklar | SteelSeries Arctis 1 / 7 / 7X / 7P / 7+ / 9, Nova 5, Nova 7 ailesi, Nova Pro Wireless · HyperX Cloud II Wireless, Cloud Alpha Wireless · Logitech G533 / G535 / G633 / G635 / G733 / G933 / G935 / G Pro X · Corsair Void ailesi, HS70, Virtuoso XT / SE |
+| Fareler ve klavyeler | Razer (Viper, DeathAdder, Basilisk, Naga, Cobra, Orochi V2, BlackWidow / DeathStalker HyperSpeed…) · SteelSeries Aerox 3 / 5 / 9, Prime Wireless, Rival 3 Wireless · eski Logitech pil özellikleri |
+
+Ayrıntılar ve kaynaklar: [docs/PROTOKOLLER.md](docs/PROTOKOLLER.md). Hepsi yalnız okuma sorgusu kullanır; cihaz ayarlarına dokunulmaz.
 
 ## Özellikler
 

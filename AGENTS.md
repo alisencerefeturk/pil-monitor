@@ -9,12 +9,12 @@ Kablosuz cihazların (fare, klavye, kulaklık, oyun kolu, AirPods, Bluetooth cih
 | Dosya | Ne |
 |---|---|
 | `install.ps1` | Kurulum/kaldırma: ön koşul denetimi, derleme, isteğe bağlı otomatik başlatma, başlatma |
-| `tools/detect.ps1` | Bağlı cihazlardan hangilerinin desteklendiğini listeler; `-Dump` ile gerçek pil okuması yapar (yalnız okur) |
-| `PilMonitor.cs` | Uygulamanın tamamı: HID/BLE/WMI okuyucular, açılır pencere, tepsi simgesi |
-| `SvgIcon.cs` | Küçük SVG → GDI+ çizici (simgeler için) |
-| `icons/` | Cihaz simgeleri (SVG). `PilMonitor.exe`'nin yanında durmalı |
+| `tools/detect.ps1` | Bağlı cihazlardan hangilerinin desteklendiğini listeler; `-Dump` gerçek pil okuması, `-All` tanınmayan cihazlar, `-Json` makine çıktısı (yalnız okur) |
+| `PilMonitor.cs` | Uygulama: açılır pencere, tepsi, doğrulanmış okuyucular (Logitech, Arctis Nova 7 Gen 2, DualSense, Attack Shark, AirPods, Windows BT pili) |
+| `MoreDevices.cs` | Herkese açık protokol belgelerinden eklenen okuyucular (Xbox, DualShock 4, Switch, Razer, SteelSeries/HyperX/Logitech/Corsair kulaklıklar, SteelSeries fareler) — çoğu gerçek cihazda **test edilmedi** |
+| `SvgIcon.cs`, `icons/` | Simge çizici ve cihaz simgeleri (SVG; `PilMonitor.exe`'nin yanında durmalı) |
 | `build.ps1` | Yalnız derleme |
-| `docs/PROTOKOLLER.md` | Her cihazın pilinin nasıl okunduğu |
+| `docs/PROTOKOLLER.md` | Her cihazın pilinin nasıl okunduğu ve kaynakları |
 
 **Rolünü seç:** Kullanıcı uygulamayı kurmanı, cihazlarını tanımanı ya da bir sorunu çözmeni istiyorsa → **[A. Kurulum](#a-kurulum-kullanıcının-ajanı)**. Kodu değiştirmeni, yeni cihaz eklemeni istiyorsa → **[B. Geliştirme](#b-geliştirme)**.
 
@@ -22,51 +22,101 @@ Kablosuz cihazların (fare, klavye, kulaklık, oyun kolu, AirPods, Bluetooth cih
 
 ## A. Kurulum (kullanıcının ajanı)
 
-Kullanıcı "bunu kur", "pillerimi göster", "kurulumu yap" gibi bir şey dediyse aşağıdaki adımları **sırayla ve kendiliğinden** yap; her adımın çıktısını oku, kullanıcıya kısaca özetle. Bütün komutlar depo kökünde, PowerShell'de çalışır. Yönetici izni gerekmez; `-ExecutionPolicy Bypass` yalnız o komut için geçerlidir, sistem ayarını değiştirmez.
+Kullanıcı "bunu kur", "pillerimi göster", "kurulumu yap" gibi bir şey dediyse aşağıdaki akışı **sırayla ve kendiliğinden** yürüt. Amaç: kullanıcı teknik bir şey bilmeden, birkaç kısa cevapla bitirsin.
 
-1. **Ortam.** Windows 10/11 64 bit olmalı (`[Environment]::OSVersion`). Değilse dur ve kullanıcıya söyle: uygulama yalnız Windows'ta çalışır.
-2. **Cihaz tespiti (hızlı, salt okunur):**
+**Üslup:** Sıcak, kısa, sade. VID/PID, HID, protokol gibi terimleri kullanıcıya söyleme (sorarsa açıkla). Her adımda ne yaptığını tek cümleyle söyle, sonucu madde madde ver. Kullanıcıdan bir şey istediğinde (cihazı aç, kutuyu aç) tam olarak ne yapacağını yaz ve "hazır olunca söyleyin" de. Bütün komutlar depo kökünde, PowerShell'de çalışır; yönetici izni gerekmez, `-ExecutionPolicy Bypass` yalnız o komut için geçerlidir.
+
+### 1. Hazırlık (sormadan yap)
+
+1. Windows 10/11 64 bit mi bak (`[Environment]::OSVersion`). Değilse dur: "Bu uygulama yalnız Windows'ta çalışıyor."
+2. Derle (henüz başlatma):
    ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\detect.ps1
+   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -NoStart
    ```
-   Kullanıcıya "şu cihazlarınız destekleniyor / kısmen / desteklenmiyor" diye tablo halinde söyle. Hiç destekli cihaz yoksa yine de kurabileceğini, ama boş görüneceğini söyle ve kurmadan önce sor.
-3. **Kurulum (derle + başlat):**
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-   ```
-   Çıktı `[PilMonitor] HATA:` ile biterse aşağıdaki sorun giderme tablosuna bak.
-4. **Windows ile başlatma — önce kullanıcıya sor.** Bu, `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` altına tek bir değer yazar (yönetici gerekmez, tepsi menüsünden kapatılabilir). Evet derse:
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Autostart
-   ```
-5. **Doğrulama (gerçek okuma, ~40 sn):**
+   `[PilMonitor] HATA:` görürsen sorun giderme tablosuna bak.
+
+### 2. "Şunları buldum" (sormadan yap, sonucu anlat)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\detect.ps1 -All
+```
+
+Sonucu kullanıcıya üç grupta anlat (boş grubu atla):
+
+- ✅ **Pilini gösterebileceğim cihazlar** — `Destek` = `dogrulandi` olanlar.
+- 🧪 **Desteği yeni eklenen, birlikte deneyeceğimiz cihazlar** — `test-edilmedi` ve `kismi` olanlar. "Bu modelin desteği yeni; birlikte deneyelim, doğru çıkarsa harika" de.
+- ❔ **Tanıyamadığım cihazlar** — en alttaki "Tanınmayan cihazlar" listesinden yalnız kablosuz/pilli olabilecekleri (kulaklık, fare, klavye, kol, Bluetooth cihazı) say; Bluetooth adaptörü, kamera, hub gibi şeyleri sayma.
+
+Örnek:
+> Bilgisayarınızda şunları buldum:
+> ✅ Logitech fare alıcısı, SteelSeries Arctis Nova 7 kulaklık, AirPods Pro 2
+> 🧪 Razer DeathAdder V3 Pro — desteği yeni, birlikte deneyeceğiz
+> ❔ "Wireless Gamepad" adlı bir cihaz — bunu tanımıyorum
+
+### 3. Birlikte test (kullanıcıyla)
+
+1. Kullanıcıdan cihazlarını **açmasını ve uyandırmasını** iste: fareyi oynatsın, klavyede bir tuşa bassın, kulaklığı açsın, kolun düğmesine bassın, AirPods varsa **kutu kapağını açsın**. "Hazır olunca söyleyin."
+2. Oku (~40 sn sürer, kullanıcıya söyle):
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\detect.ps1 -Dump
    ```
-   Öncesinde kullanıcıdan cihazlarını açmasını, AirPods varsa kutu kapağını açık tutmasını iste. Çıktıdaki her cihaz için yüzde ve şarj durumunu bildir. 2. adımda görünüp burada okunamayan cihaz için sorun giderme tablosuna bak.
-6. **Kullanıcıya son bilgi:** Simge görev çubuğunun sağındadır; gizli simgelerde (^) olabilir, sürükleyip sabitlemesini öner. Tıklayınca pencere açılır; sağ tık menüsünde "Şimdi yenile", "Windows ile başlat", "Çıkış" vardır. Kapalı cihazlar son okunan değerle soluk görünür.
+3. Her cihaz için tek satır yaz: ad — yüzde — şarjda mı. Sonra sor: **"Bu yüzdeler cihazın kendi uygulamasında / üstünde gördüğünüzle uyuşuyor mu?"**
+   - Uyuşmayan ya da okunamayan cihaz varsa sorun giderme tablosundan ilgili satırı uygula (ör. cihazı uyandır) ve `-Dump`'ı o cihaz için bir kez daha dene.
+   - 🧪 bir cihaz doğru çıktıysa kullanıcıya teşekkür et ve bunu depo sahibine bildirmesini öner (aşağıdaki "Geri bildirim").
 
-**Kaldırma:** `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall` (son durumları da silmek için `-Purge`). Sonra klasör silinebilir; başka iz kalmaz.
+### 4. "Başka cihazınız var mı?"
+
+Her zaman sor: **"Listede olmayan, pilli/kablosuz başka bir cihazınız var mı? (fare, klavye, kulaklık, kulak içi kulaklık, oyun kolu, kalem…) Varsa markasını ve modelini yazın."**
+
+- Cihaz şu an kapalıysa açtırıp 2. ve 3. adımları o cihaz için tekrarla.
+- Bluetooth cihazıysa: "Windows Ayarlar → Bluetooth ve cihazlar'da bu cihazın yanında yüzde görünüyor mu?" diye sor. Görünüyorsa PilMonitor da gösterir; görünmüyorsa üretici kendi uygulamasına saklıyor demektir.
+- Desteklenmiyorsa açıkça söyle: "Bu model için henüz destek yok." Uydurma, deneme komutu gönderme; "Geri bildirim"e geç.
+
+### 5. Başlat ve Windows ile başlatmayı sor
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Sonra sor: **"Bilgisayar her açıldığında kendiliğinden başlasın mı?"** Evet derse:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Autostart
+```
+
+(Bu yalnız kullanıcının kendi başlangıç listesine tek bir satır ekler; tepsi menüsünden kapatılabilir.)
+
+### 6. Kapanış
+
+Kısa bir özet ver ve şunu söyle: "Simge görev çubuğunun sağında; görünmüyorsa ^ okuna tıklayıp oradan görev çubuğuna sürükleyin. Tıklayınca tüm piller açılır; sağ tıkta 'Şimdi yenile' ve 'Çıkış' var. Kapalı cihazlar son okunan değerle soluk görünür."
+
+### Geri bildirim (desteklenmeyen ya da 🧪 cihazlar)
+
+Kullanıcı isterse depo sahibine iletmesi için bir not hazırla (sohbette, dosya yazmadan). İçeriği: cihaz modeli, bağlantı (kablosuz alıcı / Bluetooth / kablo), `detect.ps1` satırındaki `VidPid` ve `-Dump` çıktısındaki o cihazın satırı, kullanıcının gördüğü gerçek yüzde. Bluetooth cihaz adı, seri numarası, adres gibi kişisel bilgi koyma.
+
+**Kaldırma:** `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -Purge` ve klasörü sil; başka iz kalmaz.
 
 ### Kurulumda yapma
 
-- Sürücü, üretici yazılımı ya da paket **kurma/indirme**; Bluetooth, güç veya kayıt defteri ayarlarını (Run değeri dışında) **değiştirme**.
-- Desteklenmeyen bir cihazın pilini okumak için ona **deneme HID komutları gönderme**: bilinmeyen rapor yazmak cihazın ayarını (DPI, ışık, makro) değiştirebilir. Bunun yerine kullanıcıya cihazın desteklenmediğini söyle, model adını ve `detect.ps1` satırını not et.
-- Bu depoya commit/push yapma (başkasının deposu). Kod değişikliği gerekiyorsa kullanıcıya öner; isterse B bölümüne geç.
+- Sürücü, üretici yazılımı ya da paket **kurma/indirme**; Bluetooth, güç veya kayıt defteri ayarlarını (başlangıç satırı dışında) **değiştirme**.
+- Desteklenmeyen bir cihazın pilini okumak için ona **deneme komutları gönderme**: bilinmeyen komut cihazın ayarını (DPI, ışık, makro) değiştirebilir.
+- Kodu "düzeltmeye" çalışma ve bu depoya commit/push yapma (başkasının deposu). Kod değişikliği gerekiyorsa kullanıcıya öner; isterse B bölümüne geç.
 
 ### Sorun giderme
 
 | Belirti | Sebep / çözüm |
 |---|---|
-| `.NET Framework 4 derleyicisi bulunamadı` | "Windows özelliklerini aç veya kapat" → ".NET Framework 4.8 Gelişmiş Hizmetler" açık olmalı. Kullanıcıya sor, kendisi açsın. |
-| `ExecutionPolicy` / "betik çalıştırılamaz" | Komutu yukarıdaki gibi `powershell -NoProfile -ExecutionPolicy Bypass -File …` ile çalıştır. |
-| Derleme hatası (CSxxxx) | Depo eksik/bozuk indirilmiş olabilir; `git status` ile kontrol et. Kodu düzeltmeye çalışma, hatayı kullanıcıya göster. |
-| Uygulama açılıyor ama simge yok | Gizli simgeler (^) menüsünde. Zaten çalışan bir kopya varsa ikincisi sessizce kapanır (tek kopya). |
-| Logitech görünüyor, pil yok | Cihaz UNIFIED_BATTERY (0x1004) desteklemiyor olabilir (eski model) ya da uyku modunda: fareyi oynatıp `-Dump`'ı tekrarla. |
-| DualSense yok | Kol uyuyorsa görünmez: PS tuşuna bas, tekrar dene. Bluetooth'ta da USB'de de okunur. |
-| AirPods yok | Kulaklıklar kutudayken ve kapak kapalıyken yayın yapmaz: kapağı aç ya da kulaklığı tak. Bilgisayarın Bluetooth'u açık olmalı (eşleşme gerekmez). |
-| SteelSeries/Attack Shark "desteklenmiyor" | Yalnız Arctis Nova 7 Gen 2 (1038:227E) ve Attack Shark alıcısı 3151:5026 okunuyor. Diğer modeller için B bölümü. |
-| Bluetooth cihazı (genel) yok | Cihaz pilini Windows'a bildirmiyorsa okunamaz (Ayarlar → Bluetooth'ta yüzde görünmüyorsa PilMonitor da göremez). |
+| `.NET Framework 4 derleyicisi bulunamadı` | "Windows özelliklerini aç veya kapat" → ".NET Framework 4.8 Gelişmiş Hizmetler" açık olmalı. Kullanıcı kendisi açsın. |
+| `ExecutionPolicy` / "betik çalıştırılamaz" | Komutu `powershell -NoProfile -ExecutionPolicy Bypass -File …` biçiminde çalıştır. |
+| Derleme hatası (CSxxxx) | Depo eksik/bozuk indirilmiş olabilir; `git status` ile bak. Hatayı kullanıcıya göster. |
+| Simge yok | Gizli simgeler (^) menüsünde. Zaten çalışan bir kopya varsa ikincisi sessizce kapanır. |
+| Fare/klavye görünüyor, pil yok | Uykuda olabilir: oynat/tuşa bas, `-Dump`'ı tekrarla. Logitech'te çok eski modeller (HID++ 1.0) okunmaz. Razer/SteelSeries farede üretici uygulamasını (Synapse/GG) kapatıp bir kez daha dene. |
+| Kulaklık "kapalı" diyor | Kulaklığı aç; alıcıya bağlanması birkaç saniye sürer. Corsair Void şarjdayken yüzde göstermez (cihaz yanlış bildirdiği için). |
+| DualSense / DualShock 4 yok | Kol uyuyorsa görünmez: PS tuşuna bas, tekrar dene. USB'de de Bluetooth'ta da okunur. |
+| Xbox kolu yok ya da yüzde kaba | Kablosuz adaptörde 4 kademeli yaklaşık seviye gelir (5/25/55/85 %). Bluetooth'ta yüzde Windows Ayarlar'da görünüyorsa oradan tam alınır. USB kabloyla pil bilgisi yoktur. |
+| Switch kolu yok | Pil yalnız Steam ya da BetterJoy kolu "tam rapor" moduna almışsa görünür; komut göndermiyoruz. |
+| AirPods yok | Kutu kapağını aç ya da kulaklığı tak; bilgisayarın Bluetooth'u açık olmalı (eşleşme gerekmez). |
+| Bluetooth cihazı yok | Windows Ayarlar'da yüzde görünmüyorsa cihaz pilini Windows'a bildirmiyor; PilMonitor da göremez. |
 
 ---
 
@@ -101,7 +151,8 @@ Kullanıcı "bunu kur", "pillerimi göster", "kurulumu yap" gibi bir şey dediys
 
 - Değişiklikten sonra `.\build.ps1` koş (çalışan PilMonitor'u kapatır), sonra `.\tools\detect.ps1 -Dump` ile gerçek cihaz okumasını ve `PilMonitor.exe --preview onizleme.png` ile ekranı gör; "bitti" ancak ondan sonra denir.
 - Kurulum akışına dokunduysan temiz bir klonda (`git clone` → geçici klasör) `install.ps1 -NoStart` ve `tools\detect.ps1`'i Windows PowerShell 5.1 ile dene; `.ps1` dosyaları **UTF-8 BOM'lu** kalmalı (5.1 BOM'suz dosyayı ANSI okur).
-- Yeni cihaz eklerken: protokolü önce üreticinin/topluluğun belgelediği kaynaktan ya da cihazın kendi uygulamasının trafiğinden öğren; yalnız **okuma** komutları kullan; `docs/PROTOKOLLER.md`'ye ve `tools/detect.ps1` destek tablosuna ekle.
+- Yeni cihaz eklerken: protokolü üreticinin/topluluğun belgelediği kaynaktan öğren; yalnız **okuma/sorgu** komutları kullan (ayar değiştiren, "kaydet" ya da mod değiştiren komut yok); okuyucuyu `MoreDevices.cs`'ye, protokolü ve kaynağını `docs/PROTOKOLLER.md`'ye, VID:PID'i `tools/detect.ps1` destek tablosuna (`test-edilmedi`) ekle. Gerçek cihazda doğrulanınca tabloda `dogrulandi` yap.
+- Bir kullanıcının ajanından geri bildirim gelirse (model, VidPid, `-Dump` satırı, gerçek yüzde): uyuşuyorsa tabloda `dogrulandi` yap; uyuşmuyorsa ayrıştırmayı düzelt ve PROTOKOLLER'e not düş.
 - Derleyici C# 5'tir (string interpolation, `?.`, `nameof` yok). Yeni bağımlılık/NuGet eklenmez; yalnız Windows'ta hazır gelen kütüphaneler.
 - Okuyucularda hata **cihaz başına** yakalanır; bir cihazın hatası diğerlerini gizlememeli.
 - Simgeler: Claude simge çizmez; simge işi Codex'e (`codex exec -m gpt-6.2-sol`) yaptırılır ya da kullanıcı kendi SVG'sini verir. `icons/airpods-pro2.svg` ve `earbuds.svg` depo sahibinin kendi çizimidir, değiştirilmez.
@@ -130,3 +181,4 @@ Her satır: tarih, belirti, çözüm.
 - 2026-12: AirPods reklamı görünmedi → BLE taraması Active modda olmalı; zayıf BT adaptörlerini yormamak için tarama aralıklı (30 sn / 3 dk).
 - 2026-12: Bir BT cihazı WMI pil anahtarını boş döndürünce diğer cihazlar kayboldu → okuyucularda hata cihaz başına yakalanmalı, döngü başına değil.
 - 2026-12: Bash heredoc `.ps1` içindeki ters eğik çizgileri bozdu → `.ps1` dosyalarını Write aracıyla yaz.
+- 2026-12: Windows'ta ham HID okumasında 0. bayt rapor kimliğidir; hidapi tabanlı projelerin (HeadsetControl, rivalcfg) ofsetleri numarasız raporlarda **+1** kayar.

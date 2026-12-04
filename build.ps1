@@ -9,6 +9,6 @@ if ($running) { $running | Stop-Process -Force; Start-Sleep -Milliseconds 500 }
     /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Management.dll /r:System.Xml.dll /r:System.Xml.Linq.dll `
     /r:"$fw\System.Runtime.dll" /r:"$fw\System.Runtime.InteropServices.WindowsRuntime.dll" `
     /r:"$wm\Windows.Devices.winmd" /r:"$wm\Windows.Foundation.winmd" /r:"$wm\Windows.Storage.winmd" `
-    (Join-Path $PSScriptRoot 'PilMonitor.cs') (Join-Path $PSScriptRoot 'SvgIcon.cs')
+    (Join-Path $PSScriptRoot 'PilMonitor.cs') (Join-Path $PSScriptRoot 'SvgIcon.cs') (Join-Path $PSScriptRoot 'MoreDevices.cs')
 if ($LASTEXITCODE -ne 0) { throw "Derleme başarısız" }
 "Derlendi: $out"

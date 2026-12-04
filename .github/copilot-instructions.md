@@ -1,1 +1,1 @@
-Bu depodaki bütün ajan kuralları [AGENTS.md](../AGENTS.md)'dedir; önce onu oku. Kullanıcı uygulamayı kurmanı istiyorsa "A. Kurulum" bölümünü sırayla uygula (`tools/detect.ps1` → `install.ps1` → otomatik başlatma için onay → `tools/detect.ps1 -Dump`).
+Bu depodaki bütün ajan kuralları [AGENTS.md](../AGENTS.md)'dedir; önce onu oku. Kullanıcı uygulamayı kurmanı istiyorsa "A. Kurulum" bölümünü sırayla uygula: derle → "şunları buldum" → kullanıcıyla birlikte test → "başka cihazınız var mı?" → başlat ve Windows ile başlatmayı sor.

@@ -6,6 +6,7 @@
 //   DualSense (BT/USB)   : giriş raporu 0x31 (BT) / 0x01 (USB), durum baytı
 //   AirPods              : Apple BLE yakınlık yayını (üretici 0x004C, tip 0x07)
 //   Diğer BT cihazları   : Windows pil özelliği {104EA319-...} 2 (WMI)
+//   Ek okuyucular (Xbox, DualShock 4, Switch, Razer, SteelSeries/HyperX/Logitech/Corsair kulaklıklar…): MoreDevices.cs
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -213,7 +214,7 @@ namespace PilMonitor
             }
         }
 
-        static byte[] Call(HidConn c, byte dev, byte feat, byte func, params byte[] args)
+        internal static byte[] Call(HidConn c, byte dev, byte feat, byte func, params byte[] args)
         {
             var req = new byte[20]; req[0] = 0x11; req[1] = dev; req[2] = feat; req[3] = (byte)((func << 4) | SW);
             Array.Copy(args, 0, req, 4, Math.Min(args.Length, 16));
@@ -222,7 +223,7 @@ namespace PilMonitor
         }
 
         // -1 = yanıt yok (yuva boş / cihaz uyuyor), 0 = özellik yok
-        static int FeatureIndexRaw(HidConn c, byte dev, ushort id)
+        internal static int FeatureIndexRaw(HidConn c, byte dev, ushort id)
         {
             var r = Call(c, dev, 0x00, 0, (byte)(id >> 8), (byte)(id & 0xFF));
             if (r == null) return -1;
@@ -252,18 +253,36 @@ namespace PilMonitor
             if (raw < 0) return;
             k.Add(dev);
             byte bat = (byte)raw;
-            bool unified = bat != 0;
-            if (!unified) bat = FeatureIndex(c, dev, 0x1000);
+            ushort feat = 0x1004;
+            // Older devices: 0x1000 BATTERY_STATUS, 0x1001 BATTERY_VOLTAGE, 0x1F20 ADC_MEASUREMENT (voltage).
+            if (bat == 0) { bat = FeatureIndex(c, dev, 0x1000); feat = 0x1000; }
+            if (bat == 0) { bat = FeatureIndex(c, dev, 0x1001); feat = 0x1001; }
+            if (bat == 0) { bat = FeatureIndex(c, dev, 0x1F20); feat = 0x1F20; }
             if (bat == 0) return; // cihaz yok / uyuyor / pil özelliği yok
+            bool unified = feat == 0x1004;
 
             var st = new DeviceStatus();
             st.Key = "logi:" + hi.Pid.ToString("X4") + ":" + dev; st.Kind = "mouse"; st.Connected = true; st.Updated = DateTime.Now;
             st.Name = GetName(c, hi, dev);
+            st.Kind = GetKind(c, hi, dev);
             if (st.Name.Contains("G309")) st.Icon = "g309";
 
             var r = Call(c, dev, bat, unified ? (byte)1 : (byte)0);
             if (r == null || r[2] != bat) return;
-            if (unified)
+            if (feat == 0x1001 || feat == 0x1F20)
+            {
+                int mv = (r[4] << 8) | r[5]; int fl = r[6];
+                if (mv == 0) return;
+                st.Percent = HidUtil.VoltToPct(mv, null);
+                st.Detail = "yaklaşık (gerilimden)";
+                if (feat == 0x1001)
+                {
+                    // bit7 set: bits0-2 = 0 charging, 1 full, 2 not charging; bit7 clear: discharging
+                    if ((fl & 0x80) != 0) { int s = fl & 0x07; st.Charging = s == 0; st.Full = s == 1; }
+                }
+                else { st.Charging = fl == 0x03; st.Full = fl == 0x07; }
+            }
+            else if (unified)
             {
                 int soc = r[4]; int level = r[5]; int charge = r[6];
                 if (soc > 0 && soc <= 100) st.Percent = soc;
@@ -276,11 +295,39 @@ namespace PilMonitor
             }
             else
             {
-                st.Percent = r[4]; int s = r[6];
-                st.Charging = s == 1 || s == 2;
+                // 0x1000: [4]=%, [6]: 0 discharging, 1 charging, 2 almost full, 3 full, 4 slow charging, 5-7 errors
+                st.Percent = r[4] <= 100 ? r[4] : -1; int s = r[6];
+                st.Charging = s == 1 || s == 2 || s == 4;
                 st.Full = s == 3;
+                if (s >= 5 && s <= 7) st.Detail = "şarj hatası";
             }
             outList.Add(st);
+        }
+
+        // HID++ 0x0005 DEVICE_NAME function 2 = getDeviceType: 0 keyboard, 2 numpad, 3 mouse, 4 trackpad, 5 trackball, 8 headset, 11/12 joystick/gamepad.
+        static Dictionary<string, string> kindCache = new Dictionary<string, string>();
+        static string GetKind(HidConn c, HidInfo hi, byte dev)
+        {
+            string key = hi.Path + "|" + dev;
+            string k;
+            if (kindCache.TryGetValue(key, out k)) return k;
+            k = "mouse";
+            try
+            {
+                byte f = FeatureIndex(c, dev, 0x0005);
+                if (f != 0)
+                {
+                    var r = Call(c, dev, f, 2);
+                    if (r != null && r[2] == f)
+                    {
+                        int t = r[4];
+                        k = t == 0 || t == 2 ? "keyboard" : t == 8 ? "headset" : t == 11 || t == 12 ? "pad" : t >= 3 && t <= 5 ? "mouse" : "other";
+                    }
+                }
+            }
+            catch { }
+            kindCache[key] = k;
+            return k;
         }
 
         static Dictionary<string, bool> rechargeCache = new Dictionary<string, bool>();
@@ -301,7 +348,7 @@ namespace PilMonitor
             string key = hi.Path + "|" + dev;
             string n;
             if (nameCache.TryGetValue(key, out n)) return n;
-            n = "Logitech mouse";
+            n = "Logitech cihazı";
             try
             {
                 byte f = FeatureIndex(c, dev, 0x0005);
@@ -601,8 +648,21 @@ namespace PilMonitor
                 Safe(() => SteelSeries.Poll(hids, list));
                 Safe(() => DualSense.Poll(hids, list));
                 Safe(() => AttackShark.Poll(hids, list));
+                // MoreDevices.cs: readers from public protocol docs (most not yet verified on hardware)
+                Safe(() => DualShock4.Poll(hids, list));
+                Safe(() => SwitchPads.Poll(hids, list));
+                Safe(() => SteelSeriesHeadsets.Poll(hids, list));
+                Safe(() => SteelSeriesMice.Poll(hids, list));
+                Safe(() => HyperX.Poll(hids, list));
+                Safe(() => LogitechHeadsets.Poll(hids, list));
+                Safe(() => CorsairHeadsets.Poll(hids, list));
+                Safe(() => Razer.Poll(hids, list));
+                Safe(() => XInputPads.Poll(list));
                 var ap = AirPods.Snapshot(); if (ap != null) list.Add(ap);
                 Safe(() => WinBattery.Poll(list));
+                // An Xbox controller on Bluetooth may appear both via XInput (coarse) and the Windows property (exact): keep the exact one.
+                if (list.Any(d => d.Key.StartsWith("win:") && d.Name.IndexOf("Xbox", StringComparison.OrdinalIgnoreCase) >= 0))
+                    list.RemoveAll(d => d.Key.StartsWith("xi:") && d.Kind == "pad");
                 Safe(() => list = Remember(list));
                 string[] order = { "mouse", "keyboard", "headset", "pad", "earbuds", "deck", "other" };
                 list = list.OrderBy(d => Array.IndexOf(order, d.Kind)).ThenBy(d => d.Name).ToList();
