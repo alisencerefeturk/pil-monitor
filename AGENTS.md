@@ -177,7 +177,8 @@ Her satır: tarih, belirti, çözüm.
 - 2026-12: Türkçe karakterler bozuk çıktı → csc BOM'suz UTF-8'i sistem kod sayfasıyla okur; `build.ps1`'deki `/codepage:65001` kalmalı.
 - 2026-12: WinRT olayı "CS1545 event not supported" → `System.Runtime.InteropServices.WindowsRuntime.dll` referansı + `+=`; `IBuffer.ToArray()` yerine `DataReader.FromBuffer(...).ReadBytes()`.
 - 2026-12: PowerShell'de `R` adlı yardımcı işlev hiç çalışmadı → `r` Invoke-History takma adıdır; işlevlere Fiil-İsim adı ver. Aynı şekilde `$pid` salt okunur otomatik değişkendir, parametre adı yapma.
-- 2026-12: Logitech HID++ cevapları ~1,5 sn gecikiyor → zaman aşımı 2000 ms; boş yuvalar taranırsa yenileme 20 sn sürer, bilinen yuva önbelleği var.
+- 2026-12: Logitech HID++ cevapları ~1,5 sn gecikiyor → zaman aşımı 2000 ms; boş yuvalar taranırsa yenileme 20 sn sürer, bilinen yuva önbelleği var ve bilinmeyen yuva yoklaması 500 ms.
+- 2026-12: Yenileme mimarisi olay tabanlıdır: `Monitor.Request("kaynak")` (adlı kaynaklar paralel), `DeviceEvents` (takma/çıkarma), `HidListeners` (Logitech pil bildirimi, Arctis). Yeni okuyucu `Monitor.Sources` dizisine adıyla eklenir. Dinleyiciye eklenen arayüzde sorgu cevaplarını süz: Windows her girdi raporunu açık **bütün** tutamaçlara verir, kendi sorgunun (ya da üretici uygulamasının) cevabı da olay gibi gelir; G309 DPI/profil bildirimleri de yollar, yalnız pil özelliği indeksini say. Denemek için `PilMonitor.exe --trace dosya.txt`.
 - 2026-12: AirPods reklamı görünmedi → BLE taraması Active modda olmalı; zayıf BT adaptörlerini yormamak için tarama aralıklı (30 sn / 3 dk).
 - 2026-12: Bir BT cihazı WMI pil anahtarını boş döndürünce diğer cihazlar kayboldu → okuyucularda hata cihaz başına yakalanmalı, döngü başına değil.
 - 2026-12: Bash heredoc `.ps1` içindeki ters eğik çizgileri bozdu → `.ps1` dosyalarını Write aracıyla yaz.

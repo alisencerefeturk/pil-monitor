@@ -8,7 +8,8 @@ Her cihazın pil bilgisini nereden ve nasıl okuduğumuz. Bayt indeksleri, okuna
 - Kök `getFeature` ile özellik dizini bulunur: `0x1004` UNIFIED_BATTERY (G309'da dizin 8), `0x0005` DEVICE_NAME.
 - `get_status` cevabı: `[4]` = yüzde (SoC), `[5]` = seviye, `[6]` = şarj (0 deşarj, 1/2 şarj oluyor, 3 dolu).
 - `get_capabilities` `[5]` bit0 = şarj edilebilir. G309 `0x26` döner → AA pille çalışıyor, şarj edilemez.
-- Boş yuvalar taranınca yenileme uzuyor: bilinen yuva önbelleğe alınır, tam tarama 10 dakikada bir.
+- Boş yuvalar taranınca yenileme uzuyor: bilinen yuva önbelleğe alınır, tam tarama 10 dakikada bir; LIGHTSPEED alıcısında boş yuva hiç cevap vermiyor, bu yüzden bilinmeyen yuva 500 ms beklenir.
+- Kendiliğinden gelen raporlar (yazılım kimliği 0): G309 pil özelliği indeksi 0x08, 0x1D4B indeksi 0x04. Ayrıca indeks 0x0C fonksiyon 1'den tek baytlık (00/01/03/04) bildirimler geliyor (DPI/profil olduğu sanılıyor); pil için yok sayılır.
 
 ## SteelSeries Arctis Nova 7 Gen 2
 
@@ -27,7 +28,7 @@ Her cihazın pil bilgisini nereden ve nasıl okuduğumuz. Bayt indeksleri, okuna
 - Apple üretici kimliği `0x004C`, tür `0x07`, ön ek `0x01`, model `0x2014` (AirPods Pro 2; eşleme tablosu kodda).
 - Durum baytındaki `0x20` biti sol/sağın yer değiştirip değiştirmediğini söyler (bit kapalı = ters).
 - Kulaklık dört bitleri 0–10 × %10; 15 = bilinmiyor. Şarj bayrakları 7. baytın üst dört bitinde, kutu seviyesi 7. baytın alt dört bitinde.
-- Active tarama gerekir. TP-Link BT dongle'ını yormamak için aralıklı: 3 dakikada bir 30 sn, açılır pencere açılınca 20 sn.
+- Active tarama gerekir. TP-Link BT dongle'ını yormamak için aralıklı: 3 dakikada bir 30 sn, açılır pencere açılınca 20 sn, bir BT cihazı bağlanınca 15 sn (dakikada en çok bir). Yayın farklı değer taşıyınca liste cihaz sorgusu olmadan hemen yeniden çizilir.
 
 ## Attack Shark X82 Pro HE
 

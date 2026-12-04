@@ -30,6 +30,7 @@ Ayrıntılar ve kaynaklar: [docs/PROTOKOLLER.md](docs/PROTOKOLLER.md). Hepsi yal
 ## Özellikler
 
 - Tepsi simgesi en düşük pili halka olarak gösterir; şarjda şimşek.
+- Anlık güncelleme: kablo takılınca / cihaz bağlanınca, Logitech pil bildiriminde ve AirPods yayınında hemen yenilenir; boşta yük yok denecek kadar az (dakikada birkaç on ms CPU).
 - Tıklayınca macOS "Piller" tarzı açılır pencere; kapalı cihazın son okunan değeri soluk gösterilir.
 - %20 altı düşük pil ve "şarj tamamlandı" bildirimleri.
 - Windows ile başlat seçeneği (tepsi menüsü).
@@ -56,7 +57,8 @@ Kaldırma: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -U
 
 ```powershell
 .\build.ps1                               # yalnız derle
-.\PilMonitor.exe --dump cikti.txt         # 35 sn dinler, okunan her şeyi yazar
+.\PilMonitor.exe --dump cikti.txt         # 35 sn dinler, okunan her şeyi ve kaynak başı süreleri yazar
+.\PilMonitor.exe --trace olaylar.txt      # normal çalışır; takma/çıkarma, cihaz olayları ve yenilemeleri günlüğe yazar
 .\PilMonitor.exe --preview onizleme.png   # örnek verilerle pencereyi çizer
 ```
 

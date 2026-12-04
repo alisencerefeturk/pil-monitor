@@ -2,6 +2,18 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-05 00:38 — anlık güncelleme (olay tabanlı + paralel yenileme)
+
+- Kullanıcı isteği: "Apple gibi anlık" olsun, ama uygulamanın verimliliği bozulmasın. Yapan: Claude Opus 5.5, ana hesap.
+- `Monitor`: kaynaklar adlı ve **paralel** (`Request(kaynaklar…)` kuyruğu, istekler birleşir, kaybolmaz); HID listesi yalnız takma/çıkarmada ya da 10 dk'da bir yeniden çıkarılır; yavaş kaynak varsa 1,5 sn'de hazır olanlar gösterilir, kalanı gelince yeniden çizilir. Hafıza dosyası yalnız değer değişince (ya da 10 dk'da bir) yazılır.
+- Olaylar: `DeviceEvents` (RegisterDeviceNotification, tüm arayüz sınıfları) → 0,7 sn ve 5 sn sonra yenileme; BT cihazı bağlanınca dakikada en çok bir kısa BLE taraması. `HidListeners`: Logitech alıcısında yalnız pil (0x1004 indeksi) ve 0x1D4B / 0x41 bildirimleri, Arctis dongle'ında B0 dışı raporlar → yalnız o kaynağın yenilemesi. Çok konuşan arayüz 30 dk susturulur (5 dk'da 40 olay).
+- AirPods: yayın farklı değer taşıyınca liste anında yeniden çizilir (cihaz sorgusu yok). Burst'ler artık birbirini kesmiyor, pencereyi uzatıyor.
+- Açık pencere 4 sn'de bir canlı yenilenir; üzerine gelinen hücrenin ayrıntısı yenilemede kaybolmuyor. Tepsi simgesi yalnız değer değişince yeniden çiziliyor.
+- Logitech: bilinmeyen yuva yoklaması 500 ms (bilinen yuva 2000 ms). X82 `Updated` alanı yorum satırında kalmıştı, düzeltildi.
+- Yeni: `PilMonitor.exe --trace <dosya>` olayları ve yenileme sürelerini yazar; `--dump` kaynak başı süreleri yazar.
+- Doğrulama (bu makine): tam tarama 10,2 sn → 2,6 sn; rutin yenileme ~100 ms (çoğu WMI); Logitech olayıyla tek kaynak yenilemesi 5–18 ms. Boşta CPU ~62 → ~16–47 ms/dk, çalışma kümesi 68 → ~52 MB, iş parçacığı 19 → 12. Okunan değerler önceki sürümle aynı.
+- Doğrulanmadı: takma/çıkarma ile anlık güncelleme gerçek kabloyla denenmedi (kayıt "cihaz olayları dinleniyor" ile başarılı); Arctis'in kendiliğinden rapor gönderip göndermediği bilinmiyor (2 dk boşta hiç göndermedi).
+
 ## 2026-12-05 00:22 — yaygın cihazlar için pil desteği, kullanıcı dostu kurulum akışı
 
 - Kullanıcı isteği: internetten yaygın cihazların pil okuma yöntemlerini araştır, varsayılan olarak ekle; ajan kullanıcıya "şunları buldum" desin, birlikte test etsin, "başka cihaz var mı" diye sorsun.

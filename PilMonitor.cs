@@ -216,16 +216,23 @@ namespace PilMonitor
 
         internal static byte[] Call(HidConn c, byte dev, byte feat, byte func, params byte[] args)
         {
+            return CallT(c, 2000, dev, feat, func, args);
+        }
+
+        static byte[] CallT(HidConn c, int timeoutMs, byte dev, byte feat, byte func, params byte[] args)
+        {
             var req = new byte[20]; req[0] = 0x11; req[1] = dev; req[2] = feat; req[3] = (byte)((func << 4) | SW);
             Array.Copy(args, 0, req, 4, Math.Min(args.Length, 16));
             return c.Request(req, r => r.Length >= 7 && (r[0] == 0x11 || r[0] == 0x10) && r[1] == dev &&
-                ((r[2] == feat && r[3] == req[3]) || (r[2] == 0xFF && r[3] == feat && r[4] == req[3]) || (r[0] == 0x10 && r[2] == 0x8F)), 2000);
+                ((r[2] == feat && r[3] == req[3]) || (r[2] == 0xFF && r[3] == feat && r[4] == req[3]) || (r[0] == 0x10 && r[2] == 0x8F)), timeoutMs);
         }
 
         // -1 = yanıt yok (yuva boş / cihaz uyuyor), 0 = özellik yok
-        internal static int FeatureIndexRaw(HidConn c, byte dev, ushort id)
+        internal static int FeatureIndexRaw(HidConn c, byte dev, ushort id) { return FeatureIndexRaw(c, dev, id, 2000); }
+
+        static int FeatureIndexRaw(HidConn c, byte dev, ushort id, int timeoutMs)
         {
-            var r = Call(c, dev, 0x00, 0, (byte)(id >> 8), (byte)(id & 0xFF));
+            var r = CallT(c, timeoutMs, dev, 0x00, 0, (byte)(id >> 8), (byte)(id & 0xFF));
             if (r == null) return -1;
             if (r[2] != 0x00) return 0;
             return r[4];
@@ -240,6 +247,26 @@ namespace PilMonitor
         // Boş yuvaları her seferinde beklememek için: yanıt veren yuvaları hatırla, hepsini 10 dk'da bir tara.
         static Dictionary<string, HashSet<byte>> known = new Dictionary<string, HashSet<byte>>();
         static DateTime lastFullScan = DateTime.MinValue;
+        /// <summary>A device (re)connected to a receiver: look at every slot on the next poll.</summary>
+        public static void ForceScan() { lastFullScan = DateTime.MinValue; }
+
+        // Feature indexes whose notifications matter for the battery view, per receiver slot:
+        // the battery feature and 0x1D4B WIRELESS_DEVICE_STATUS (sent when the device wakes / reconnects).
+        static readonly HashSet<string> eventFeatures = new HashSet<string>();
+        static void NoteEventFeature(HidInfo hi, byte dev, byte idx)
+        {
+            if (idx == 0) return;
+            lock (eventFeatures) if (eventFeatures.Add(hi.Path + "|" + dev + "|" + idx)) TraceLog.Write("logi olay özelliği: yuva " + dev + " indeks 0x" + idx.ToString("X2"));
+        }
+        /// <summary>True for an unsolicited receiver report that can change what we show.</summary>
+        public static bool IsBatteryEvent(string path, byte[] b)
+        {
+            if (b.Length < 4) return false;
+            if (b[0] == 0x10) return b[2] == 0x40 || b[2] == 0x41;              // HID++ 1.0: device disconnected / connected
+            if (b[0] != 0x11 || b[2] == 0xFF || (b[3] & 0x0F) != 0) return false; // not a notification (answers carry our software id)
+            lock (eventFeatures) return eventFeatures.Contains(path + "|" + b[1] + "|" + b[2]);
+        }
+        static readonly Dictionary<string, byte> wdsCache = new Dictionary<string, byte>();
 
         static void PollDevice(HidConn c, HidInfo hi, byte dev, List<DeviceStatus> outList)
         {
@@ -249,7 +276,9 @@ namespace PilMonitor
             if (dev == 6 && full) lastFullScan = DateTime.Now;
             if (!full && !k.Contains(dev)) return;
 
-            int raw = FeatureIndexRaw(c, dev, 0x1004);
+            // An empty slot on a LIGHTSPEED receiver does not answer at all, so probing unknown slots waits
+            // less; a device that answers late is found on the next scan or by its "connected" event.
+            int raw = FeatureIndexRaw(c, dev, 0x1004, k.Contains(dev) ? 2000 : 500);
             if (raw < 0) return;
             k.Add(dev);
             byte bat = (byte)raw;
@@ -260,6 +289,9 @@ namespace PilMonitor
             if (bat == 0) { bat = FeatureIndex(c, dev, 0x1F20); feat = 0x1F20; }
             if (bat == 0) return; // cihaz yok / uyuyor / pil özelliği yok
             bool unified = feat == 0x1004;
+            NoteEventFeature(hi, dev, bat);
+            string wk = hi.Path + "|" + dev;
+            if (!wdsCache.ContainsKey(wk)) { wdsCache[wk] = FeatureIndex(c, dev, 0x1D4B); NoteEventFeature(hi, dev, wdsCache[wk]); }
 
             var st = new DeviceStatus();
             st.Key = "logi:" + hi.Pid.ToString("X4") + ":" + dev; st.Kind = "mouse"; st.Connected = true; st.Updated = DateTime.Now;
@@ -482,7 +514,7 @@ namespace PilMonitor
                 int pair = r[6];
                 if (pair != 1 && pair != 3) continue;
                 var st = new DeviceStatus();
-                st.Key = "as:kb"; st.Name = "Attack Shark X82 Pro HE"; st.Kind = "keyboard"; st.Icon = "x82-pro-he"; // kullanıcı modeli doğruladı (2026-12-04) st.Updated = DateTime.Now;
+                st.Key = "as:kb"; st.Name = "Attack Shark X82 Pro HE"; st.Kind = "keyboard"; st.Icon = "x82-pro-he"; st.Updated = DateTime.Now; // kullanıcı modeli doğruladı (2026-12-04)
                 st.Connected = r[3] == 0;
                 if (st.Connected && r[1] <= 100) st.Percent = r[1];
                 bool wired = hids.Any(x => x.Vid == 0x3151 && !DonglePids.Contains(x.Pid) && x.UsagePage == 0x01 && x.Usage == 0x06);
@@ -516,16 +548,41 @@ namespace PilMonitor
             cycle = new System.Threading.Timer(_ => Burst(30000), null, 0, 180000);
         }
 
+        // Overlapping bursts extend one scan window instead of a short one cutting a longer one off.
+        readonly object burstGate = new object();
+        DateTime stopAt = DateTime.MinValue; System.Threading.Timer stopper;
+        public DateTime LastBurst = DateTime.MinValue;
+
         public void Burst(int ms)
         {
-            try
+            lock (burstGate)
             {
-                if (w.Status != BluetoothLEAdvertisementWatcherStatus.Started) w.Start();
-                ThreadPool.QueueUserWorkItem(_ => { Thread.Sleep(ms); try { w.Stop(); } catch { } });
+                try
+                {
+                    var until = DateTime.UtcNow.AddMilliseconds(ms);
+                    if (until > stopAt) stopAt = until;
+                    if (w.Status != BluetoothLEAdvertisementWatcherStatus.Started) w.Start();
+                    LastBurst = DateTime.UtcNow;
+                    if (stopper == null) stopper = new System.Threading.Timer(_ => StopIfDue(), null, Timeout.Infinite, Timeout.Infinite);
+                    stopper.Change(Math.Max(0, (int)(stopAt - DateTime.UtcNow).TotalMilliseconds), Timeout.Infinite);
+                }
+                catch (Exception ex) { LastError = ex.Message; }
             }
-            catch (Exception ex) { LastError = ex.Message; }
+        }
+
+        void StopIfDue()
+        {
+            lock (burstGate)
+            {
+                int left = (int)(stopAt - DateTime.UtcNow).TotalMilliseconds;
+                if (left > 50) { stopper.Change(left, Timeout.Infinite); return; }
+                try { w.Stop(); } catch { }
+            }
         }
         public string LastError;
+
+        /// <summary>Raised (on a BLE thread) when a reading differs from the previous one.</summary>
+        public event Action Changed;
 
         void OnReceived(BluetoothLEAdvertisementWatcher s, BluetoothLEAdvertisementReceivedEventArgs a)
         {
@@ -539,8 +596,10 @@ namespace PilMonitor
                 int model = (b[3] << 8) | b[4];
                 string name;
                 if (!Models.TryGetValue(model, out name)) continue;
+                bool changed = false;
                 lock (gate)
                 {
+                    string before = Model + Left + "," + Right + "," + Case + ChL + ChR + ChC;
                     // Yakındaki başka AirPods'ları elemek için en güçlü sinyali tercih et.
                     bool fresh = (DateTime.UtcNow - bestAt).TotalSeconds > 60;
                     if (!fresh && a.RawSignalStrengthInDBm < bestRssi - 15) continue;
@@ -551,8 +610,11 @@ namespace PilMonitor
                     int cs = b[7] & 0x0F, ch = b[7] >> 4;
                     Left = l <= 10 ? l * 10 : -1; Right = r <= 10 ? r * 10 : -1; Case = cs <= 10 ? cs * 10 : -1;
                     ChL = (ch & (flip ? 2 : 1)) != 0; ChR = (ch & (flip ? 1 : 2)) != 0; ChC = (ch & 4) != 0;
+                    // First sighting after a long gap also counts, so "x dk önce görüldü" clears at once.
+                    changed = before != name + Left + "," + Right + "," + Case + ChL + ChR + ChC || (DateTime.Now - Seen).TotalMinutes >= 1;
                     Model = name; Seen = DateTime.Now;
                 }
+                var h = Changed; if (changed && h != null) try { h(); } catch { }
             }
         }
 
@@ -632,34 +694,122 @@ namespace PilMonitor
         public readonly AirPodsWatcher AirPods = new AirPodsWatcher();
         readonly object gate = new object();
         List<DeviceStatus> last = new List<DeviceStatus>();
-        int busy;
 
         public List<DeviceStatus> Current { get { lock (gate) return new List<DeviceStatus>(last); } }
 
-        public void Refresh()
+        // Every reader is a named source. Sources talk to different devices, so they run in parallel:
+        // a refresh takes as long as the slowest source, not the sum of all of them.
+        class Source { public string Name; public Action<List<HidInfo>, List<DeviceStatus>> Poll; public Source(string n, Action<List<HidInfo>, List<DeviceStatus>> p) { Name = n; Poll = p; } }
+        static readonly Source[] Sources = {
+            new Source("logi", Logitech.Poll), new Source("ss", SteelSeries.Poll), new Source("ds", DualSense.Poll), new Source("as", AttackShark.Poll),
+            // MoreDevices.cs: readers from public protocol docs (most not yet verified on hardware)
+            new Source("ds4", DualShock4.Poll), new Source("switch", SwitchPads.Poll), new Source("ssh", SteelSeriesHeadsets.Poll), new Source("ssm", SteelSeriesMice.Poll),
+            new Source("hyperx", HyperX.Poll), new Source("logih", LogitechHeadsets.Poll), new Source("corsair", CorsairHeadsets.Poll), new Source("razer", Razer.Poll),
+            new Source("xi", (h, l) => XInputPads.Poll(l)), new Source("win", (h, l) => WinBattery.Poll(l)),
+        };
+        // Source names that only recompose the list (no device I/O): "ap" = new AirPods data.
+        public const string Compose = "ap";
+
+        readonly Dictionary<string, List<DeviceStatus>> bySource = new Dictionary<string, List<DeviceStatus>>();
+        readonly object runLock = new object();
+        List<HidInfo> hids; DateTime hidsAt = DateTime.MinValue; volatile bool hidsDirty = true;
+        public readonly Dictionary<string, int> Timings = new Dictionary<string, int>();   // last duration per source, ms (for --dump)
+        public int LastMs;
+
+        /// <summary>Raised on a worker thread after each refresh.</summary>
+        public event Action Changed;
+        /// <summary>Raised after HID interfaces were enumerated again (listeners re-attach here).</summary>
+        public event Action<List<HidInfo>> HidEnumerated;
+
+        /// <summary>Device list changed (plug/unplug, BT connect): enumerate HID again on the next refresh.</summary>
+        public void InvalidateHid() { hidsDirty = true; }
+
+        // ---- request queue: callers never block and never lose a request; overlapping requests are merged.
+        readonly object reqGate = new object();
+        HashSet<string> pending; bool pendingAll, running;
+
+        /// <summary>Queue a refresh of the given sources (none = all). Returns at once.</summary>
+        public void Request(params string[] only)
         {
-            if (Interlocked.Exchange(ref busy, 1) == 1) return;
-            try
+            lock (reqGate)
+            {
+                if (only == null || only.Length == 0) pendingAll = true;
+                else { if (pending == null) pending = new HashSet<string>(); pending.UnionWith(only); }
+                if (running) return;
+                running = true;
+            }
+            ThreadPool.QueueUserWorkItem(_ => Worker());
+        }
+
+        void Worker()
+        {
+            while (true)
+            {
+                bool all; HashSet<string> set;
+                lock (reqGate)
+                {
+                    if (!pendingAll && (pending == null || pending.Count == 0)) { running = false; return; }
+                    all = pendingAll; set = pending; pendingAll = false; pending = null;
+                }
+                try { Run(all ? null : set); } catch { }
+                var h = Changed; if (h != null) try { h(); } catch { }
+            }
+        }
+
+        /// <summary>Synchronous full refresh (used by --dump).</summary>
+        public void Refresh() { Run(null); }
+
+        void Run(ICollection<string> only)
+        {
+            lock (runLock)
+            {
+                var t0 = DateTime.UtcNow;
+                var todo = Sources.Where(s => only == null || only.Contains(s.Name)).ToArray();
+                if (todo.Length > 0)
+                {
+                    // Enumerating opens every HID interface, so it is done only when something was plugged/unplugged
+                    // (InvalidateHid) or every 10 minutes as a safety net.
+                    if (hids == null || hidsDirty || (DateTime.UtcNow - hidsAt).TotalMinutes > 10)
+                    {
+                        hidsDirty = false;
+                        try { hids = Hid.Enumerate(); } catch { hids = new List<HidInfo>(); }
+                        hidsAt = DateTime.UtcNow;
+                        Time("enum", t0);
+                        var he = HidEnumerated; if (he != null) try { he(hids); } catch { }
+                    }
+                    var h = hids;
+                    var tasks = todo.Select(s => Task.Run(() =>
+                    {
+                        var l = new List<DeviceStatus>(); var st = DateTime.UtcNow;
+                        try { s.Poll(h, l); } catch { }
+                        Time(s.Name, st);
+                        return l;
+                    })).ToArray();
+                    // A slow source (a sleeping device timing out) must not hold the others back: show what is
+                    // ready after 1.5 s, then the rest when it arrives.
+                    bool allDone = false;
+                    try { allDone = Task.WaitAll(tasks, 1500); } catch { }
+                    if (!allDone)
+                    {
+                        for (int i = 0; i < todo.Length; i++)
+                            if (tasks[i].Status == TaskStatus.RanToCompletion) bySource[todo[i].Name] = tasks[i].Result;
+                        ComposeLocked(t0);
+                        var ch = Changed; if (ch != null) try { ch(); } catch { }
+                        try { Task.WaitAll(tasks); } catch { }
+                    }
+                    for (int i = 0; i < todo.Length; i++)
+                        bySource[todo[i].Name] = tasks[i].Status == TaskStatus.RanToCompletion ? tasks[i].Result : new List<DeviceStatus>();
+                }
+                ComposeLocked(t0);
+            }
+        }
+
+        void ComposeLocked(DateTime t0)
+        {
             {
                 var list = new List<DeviceStatus>();
-                List<HidInfo> hids;
-                try { hids = Hid.Enumerate(); } catch { hids = new List<HidInfo>(); }
-                Safe(() => Logitech.Poll(hids, list));
-                Safe(() => SteelSeries.Poll(hids, list));
-                Safe(() => DualSense.Poll(hids, list));
-                Safe(() => AttackShark.Poll(hids, list));
-                // MoreDevices.cs: readers from public protocol docs (most not yet verified on hardware)
-                Safe(() => DualShock4.Poll(hids, list));
-                Safe(() => SwitchPads.Poll(hids, list));
-                Safe(() => SteelSeriesHeadsets.Poll(hids, list));
-                Safe(() => SteelSeriesMice.Poll(hids, list));
-                Safe(() => HyperX.Poll(hids, list));
-                Safe(() => LogitechHeadsets.Poll(hids, list));
-                Safe(() => CorsairHeadsets.Poll(hids, list));
-                Safe(() => Razer.Poll(hids, list));
-                Safe(() => XInputPads.Poll(list));
+                foreach (var s in Sources) { List<DeviceStatus> l; if (bySource.TryGetValue(s.Name, out l)) list.AddRange(l); }
                 var ap = AirPods.Snapshot(); if (ap != null) list.Add(ap);
-                Safe(() => WinBattery.Poll(list));
                 // An Xbox controller on Bluetooth may appear both via XInput (coarse) and the Windows property (exact): keep the exact one.
                 if (list.Any(d => d.Key.StartsWith("win:") && d.Name.IndexOf("Xbox", StringComparison.OrdinalIgnoreCase) >= 0))
                     list.RemoveAll(d => d.Key.StartsWith("xi:") && d.Kind == "pad");
@@ -667,14 +817,19 @@ namespace PilMonitor
                 string[] order = { "mouse", "keyboard", "headset", "pad", "earbuds", "deck", "other" };
                 list = list.OrderBy(d => Array.IndexOf(order, d.Kind)).ThenBy(d => d.Name).ToList();
                 lock (gate) last = list;
+                LastMs = (int)(DateTime.UtcNow - t0).TotalMilliseconds;
             }
-            finally { Interlocked.Exchange(ref busy, 0); }
+        }
+
+        void Time(string name, DateTime start)
+        {
+            lock (Timings) Timings[name] = (int)(DateTime.UtcNow - start).TotalMilliseconds;
         }
 
         // ---- son bilinen durum hafızası: kapanan cihaz listeden düşmesin (7 gün), dosyada saklanır
         static readonly string MemFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PilMonitor", "son-durum.txt");
         Dictionary<string, DeviceStatus> memory;
-        string memSaved = "";
+        string memSaved = ""; DateTime memSavedAt = DateTime.MinValue;
 
         List<DeviceStatus> Remember(List<DeviceStatus> list)
         {
@@ -731,11 +886,14 @@ namespace PilMonitor
         {
             try
             {
+                // Refreshes are frequent now, so the file is written only when a value changed,
+                // or every 10 minutes to keep the "last read" times roughly current.
+                var sig = string.Join("\n", memory.Values.Select(d => d.Key + "|" + d.Percent + "|" + d.Charging + "|" + d.Full));
+                if (sig == memSaved && (DateTime.UtcNow - memSavedAt).TotalMinutes < 10) return;
                 var s = string.Join("\r\n", memory.Values.Select(d => string.Join("\t", new[] { d.Key, d.Name, d.Kind, d.Icon, d.Percent.ToString(), d.Charging ? "1" : "0", d.Full ? "1" : "0", d.Rechargeable ? "1" : "0", d.Updated.Ticks.ToString() })));
-                if (s == memSaved) return;
                 Directory.CreateDirectory(Path.GetDirectoryName(MemFile));
                 File.WriteAllText(MemFile, s, System.Text.Encoding.UTF8);
-                memSaved = s;
+                memSaved = sig; memSavedAt = DateTime.UtcNow;
             }
             catch { }
         }
@@ -1003,7 +1161,7 @@ namespace PilMonitor
             cells = list;
             int rows = Math.Max(1, (cells.Count + Cols - 1) / Cols);
             Height = HeadH + rows * CellH + FootH;
-            hover = -1;
+            if (hover >= cells.Count) hover = -1; // live updates must not drop the hovered cell's details
             Invalidate();
         }
 
@@ -1072,6 +1230,156 @@ namespace PilMonitor
         }
     }
 
+    // ------------------------------------------------------------------ anlık güncelleme: olaylar
+    // Optional event log for checking how fast changes show up: PilMonitor.exe --trace <file>
+    public static class TraceLog
+    {
+        public static string File;
+        public static void Write(string s)
+        {
+            if (File == null) return;
+            try { lock (typeof(TraceLog)) System.IO.File.AppendAllText(File, DateTime.Now.ToString("HH:mm:ss.fff") + "  " + s + "\r\n"); } catch { }
+        }
+    }
+
+    // Windows tells us when any device interface appears or disappears (USB cable in/out, Bluetooth device
+    // connects, dongle plugged). A message-only window: no polling, no CPU while idle.
+    public class DeviceEvents : NativeWindow
+    {
+        [DllImport("user32.dll", SetLastError = true)] static extern IntPtr RegisterDeviceNotification(IntPtr h, IntPtr filter, int flags);
+        [StructLayout(LayoutKind.Sequential)]
+        struct DEV_BROADCAST_DEVICEINTERFACE { public int dbcc_size, dbcc_devicetype, dbcc_reserved; public Guid dbcc_classguid; public short dbcc_name; }
+        const int WM_DEVICECHANGE = 0x0219, DBT_DEVICEARRIVAL = 0x8000, DBT_DEVICEREMOVECOMPLETE = 0x8004, DBT_DEVTYP_DEVICEINTERFACE = 5;
+        const int DEVICE_NOTIFY_WINDOW_HANDLE = 0, DEVICE_NOTIFY_ALL_INTERFACE_CLASSES = 4;
+
+        /// <summary>Raised on the UI thread with the interface path and true for arrival.</summary>
+        public event Action<string, bool> Changed;
+
+        public DeviceEvents()
+        {
+            CreateHandle(new CreateParams { Parent = new IntPtr(-3) }); // HWND_MESSAGE
+            var f = new DEV_BROADCAST_DEVICEINTERFACE(); f.dbcc_size = Marshal.SizeOf(f); f.dbcc_devicetype = DBT_DEVTYP_DEVICEINTERFACE;
+            IntPtr p = Marshal.AllocHGlobal(f.dbcc_size);
+            try
+            {
+                Marshal.StructureToPtr(f, p, false);
+                var r = RegisterDeviceNotification(Handle, p, DEVICE_NOTIFY_WINDOW_HANDLE | DEVICE_NOTIFY_ALL_INTERFACE_CLASSES);
+                TraceLog.Write(r != IntPtr.Zero ? "cihaz olayları dinleniyor" : "cihaz olayları kaydı başarısız: " + Marshal.GetLastWin32Error());
+            }
+            finally { Marshal.FreeHGlobal(p); }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == WM_DEVICECHANGE)
+            {
+                int ev = m.WParam.ToInt32();
+                if ((ev == DBT_DEVICEARRIVAL || ev == DBT_DEVICEREMOVECOMPLETE) && m.LParam != IntPtr.Zero && Marshal.ReadInt32(m.LParam, 4) == DBT_DEVTYP_DEVICEINTERFACE)
+                {
+                    string name = "";
+                    try { name = Marshal.PtrToStringUni(IntPtr.Add(m.LParam, 28)) ?? ""; } catch { }
+                    var h = Changed; if (h != null) try { h(name, ev == DBT_DEVICEARRIVAL); } catch { }
+                }
+            }
+            base.WndProc(ref m);
+        }
+    }
+
+    // Keeps a read-only handle on the few vendor interfaces that announce changes by themselves
+    // (Logitech receiver: device connected / HID++ notifications such as battery or charging changes;
+    // Arctis dongle: status reports). Reads use overlapped I/O, so no thread waits while nothing happens.
+    // Answers to queries (ours or the vendor app's) are filtered out; an interface that keeps talking
+    // anyway is muted for 30 minutes, so it can never turn into constant polling.
+    public class HidListeners
+    {
+        class L { public string Path, Source; public FileStream Fs; public byte[] Buf; public Func<byte[], bool> IsEvent; public volatile bool Dead; public int Hits; public DateTime Window; }
+        readonly Dictionary<string, L> open = new Dictionary<string, L>();
+        readonly Dictionary<string, DateTime> mutedUntil = new Dictionary<string, DateTime>();
+        readonly Action<string, byte[]> onEvent;
+        const int MaxHits = 40; // per 5 minutes per interface
+
+        public HidListeners(Action<string, byte[]> onEvent) { this.onEvent = onEvent; }
+
+        public void Sync(List<HidInfo> hids)
+        {
+            var want = new Dictionary<string, L>();
+            foreach (var hi in hids)
+            {
+                string path = hi.Path;
+                // Only battery / wake notifications count (DPI or profile notifications are ignored), see Logitech.IsBatteryEvent.
+                if (hi.Vid == 0x046D && hi.UsagePage == 0xFF00 && hi.Usage == 0x02 && hi.InLen >= 7)
+                    want[hi.Path] = new L { Path = hi.Path, Source = "logi", Buf = new byte[hi.InLen], IsEvent = b => Logitech.IsBatteryEvent(path, b) };
+                else if (hi.Vid == 0x1038 && hi.Pid == 0x227E && hi.UsagePage == 0xFFC0 && hi.InLen >= 2)
+                    want[hi.Path] = new L { Path = hi.Path, Source = "ss", Buf = new byte[hi.InLen], IsEvent = b => b.Length > 1 && b[1] != 0xB0 };
+            }
+            lock (open)
+            {
+                foreach (var k in open.Keys.ToList())
+                    if (!want.ContainsKey(k) || open[k].Dead) { Close(open[k]); open.Remove(k); }
+                foreach (var kv in want)
+                {
+                    DateTime mu;
+                    if (open.ContainsKey(kv.Key) || (mutedUntil.TryGetValue(kv.Key, out mu) && mu > DateTime.UtcNow)) continue;
+                    if (Open(kv.Value)) open[kv.Key] = kv.Value;
+                }
+            }
+        }
+
+        public int Count { get { lock (open) return open.Values.Count(l => !l.Dead); } }
+
+        bool Open(L l)
+        {
+            try
+            {
+                var h = Hid.CreateFile(l.Path, 0x80000000, 3, IntPtr.Zero, 3, 0x40000000, IntPtr.Zero); // GENERIC_READ, overlapped
+                if (h.IsInvalid) { h.Dispose(); return false; }
+                l.Fs = new FileStream(h, FileAccess.Read, 1, true);
+                l.Window = DateTime.UtcNow;
+                TraceLog.Write("dinleniyor: " + l.Source);
+                Next(l);
+                return !l.Dead;
+            }
+            catch { return false; }
+        }
+
+        void Next(L l)
+        {
+            while (!l.Dead)
+            {
+                IAsyncResult ar;
+                try { ar = l.Fs.BeginRead(l.Buf, 0, l.Buf.Length, a => { if (!a.CompletedSynchronously && Done(l, a)) Next(l); }, null); }
+                catch { l.Dead = true; return; }
+                if (!ar.CompletedSynchronously || !Done(l, ar)) return;
+            }
+        }
+
+        bool Done(L l, IAsyncResult a)
+        {
+            int n;
+            try { n = l.Fs.EndRead(a); } catch { l.Dead = true; return false; }
+            if (n <= 0) { l.Dead = true; return false; }
+            var b = new byte[n]; Array.Copy(l.Buf, b, n);
+            if (!l.IsEvent(b)) return true;
+            if ((DateTime.UtcNow - l.Window).TotalMinutes > 5) { l.Window = DateTime.UtcNow; l.Hits = 0; }
+            if (++l.Hits > MaxHits)
+            {
+                TraceLog.Write("çok konuşuyor, 30 dk susturuldu: " + l.Source);
+                lock (open) mutedUntil[l.Path] = DateTime.UtcNow.AddMinutes(30);
+                Close(l); return false;
+            }
+            try { onEvent(l.Source, b); } catch { }
+            return true;
+        }
+
+        static void Close(L l)
+        {
+            l.Dead = true;
+            try { if (l.Fs != null) l.Fs.Dispose(); } catch { }
+        }
+
+        public void CloseAll() { lock (open) { foreach (var l in open.Values) Close(l); open.Clear(); } }
+    }
+
     // ------------------------------------------------------------------ tepsi
     public class TrayApp : ApplicationContext
     {
@@ -1093,7 +1401,7 @@ namespace PilMonitor
             popup = new Popup();
             var menu = new ContextMenuStrip();
             menu.Items.Add("Göster", null, (s, e) => ShowPopup());
-            menu.Items.Add("Şimdi yenile", null, (s, e) => { mon.AirPods.Burst(20000); Kick(); });
+            menu.Items.Add("Şimdi yenile", null, (s, e) => { mon.AirPods.Burst(20000); mon.InvalidateHid(); Logitech.ForceScan(); Kick(); });
             autoItem = new ToolStripMenuItem("Windows ile başlat", null, (s, e) => ToggleAutostart());
             autoItem.Checked = IsAutostart();
             menu.Items.Add(autoItem);
@@ -1104,20 +1412,68 @@ namespace PilMonitor
             SetIcon(-1, false);
             tray.Visible = true;
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowPopup(); };
+
+            // Every refresh, whatever asked for it, ends here.
+            mon.Changed += () =>
+            {
+                var list = mon.Current;
+                TraceLog.Write("yenilendi " + mon.LastMs + " ms: " + string.Join(", ", list.Where(d => d.Connected).Select(d => Short(d.Name) + " " + d.Percent + (d.Charging ? "⚡" : d.Full ? "🔌" : ""))));
+                try { ui.BeginInvoke(new Action(() => Apply(list))); } catch { }
+            };
+            // AirPods: the list is redrawn as soon as a broadcast carries a different value.
+            mon.AirPods.Changed += () => { TraceLog.Write("airpods yayını değişti"); mon.Request(Monitor.Compose); };
             try { mon.AirPods.Start(); } catch { }
-            poll = new System.Threading.Timer(_ => Tick(), null, 1000, 60000);
-            // AirPods ilk tarama sonucu gelince ekranı tazele
-            new System.Threading.Timer(_ => Tick(), null, 35000, Timeout.Infinite);
+
+            // Plug/unplug and Bluetooth connect: refresh right away (and once more when the device has settled).
+            listeners = new HidListeners(OnListenerEvent);
+            mon.HidEnumerated += h => listeners.Sync(h);
+            settle1 = new System.Threading.Timer(_ => mon.Request(), null, Timeout.Infinite, Timeout.Infinite);
+            settle2 = new System.Threading.Timer(_ => mon.Request(), null, Timeout.Infinite, Timeout.Infinite);
+            try { devices = new DeviceEvents(); devices.Changed += OnDeviceChange; } catch { }
+
+            // Background check. Charging/connection changes arrive through the events above, so this only
+            // has to follow slow percentage changes.
+            poll = new System.Threading.Timer(_ => mon.Request(), null, 1000, 60000);
+            // While the window is open, keep it live.
+            live = new System.Windows.Forms.Timer { Interval = 4000 };
+            live.Tick += (s, e) => mon.Request();
+            popup.VisibleChanged += (s, e) => { if (popup.Visible) live.Start(); else live.Stop(); };
         }
 
-        void Kick() { ThreadPool.QueueUserWorkItem(_ => Tick()); }
+        DeviceEvents devices; HidListeners listeners;
+        System.Threading.Timer settle1, settle2; System.Windows.Forms.Timer live;
+        readonly Dictionary<string, System.Threading.Timer> sourceTimers = new Dictionary<string, System.Threading.Timer>();
 
-        void Tick()
+        void OnDeviceChange(string path, bool arrived)
         {
-            try { mon.Refresh(); } catch { }
-            var list = mon.Current;
-            try { ui.BeginInvoke(new Action(() => Apply(list))); } catch { }
+            TraceLog.Write((arrived ? "takıldı: " : "çıkarıldı: ") + path);
+            mon.InvalidateHid();
+            settle1.Change(700, Timeout.Infinite);   // many interface events come in a row: one refresh after they stop
+            settle2.Change(5000, Timeout.Infinite);  // e.g. a Bluetooth pad sends its first full report a few seconds later
+            // A Bluetooth device connected (AirPods to this PC, for example): a short BLE look, at most once a minute.
+            if (arrived && path.IndexOf("BTH", StringComparison.OrdinalIgnoreCase) >= 0 && (DateTime.UtcNow - mon.AirPods.LastBurst).TotalSeconds > 60)
+                mon.AirPods.Burst(15000);
         }
+
+        void OnListenerEvent(string source, byte[] report)
+        {
+            TraceLog.Write("olay " + source + ": " + BitConverter.ToString(report, 0, Math.Min(report.Length, 8)));
+            if (source == "logi" && report[0] == 0x10 && report[2] == 0x41) Logitech.ForceScan();
+            // Events often come in small bursts: one refresh of that source shortly after the last one.
+            System.Threading.Timer t;
+            lock (sourceTimers)
+            {
+                if (!sourceTimers.TryGetValue(source, out t))
+                {
+                    string src = source;
+                    t = new System.Threading.Timer(_ => mon.Request(src), null, Timeout.Infinite, Timeout.Infinite);
+                    sourceTimers[source] = t;
+                }
+            }
+            t.Change(300, Timeout.Infinite);
+        }
+
+        void Kick() { mon.Request(); }
 
         void ShowPopup()
         {
@@ -1141,6 +1497,7 @@ namespace PilMonitor
             foreach (var d in list)
             {
                 bool was;
+                if (!d.Connected) continue; // remembered values must not trigger notifications
                 if (d.Full && wasCharging.TryGetValue(d.Key, out was) && was)
                     tray.ShowBalloonTip(6000, "Şarj tamamlandı", d.Name + " doldu, kabloyu çıkarabilirsin.", ToolTipIcon.Info);
                 wasCharging[d.Key] = d.Charging;
@@ -1165,8 +1522,11 @@ namespace PilMonitor
             return n.Length > 12 ? n.Substring(0, 12) : n;
         }
 
+        int iconPct = -2; bool iconCharging;
         void SetIcon(int pct, bool charging)
         {
+            if (pct == iconPct && charging == iconCharging) return; // refreshes are frequent; redraw only on change
+            iconPct = pct; iconCharging = charging;
             int sz = Math.Max(16, SystemInformation.SmallIconSize.Width);
             using (var bmp = new Bitmap(sz, sz))
             using (var g = Graphics.FromImage(bmp))
@@ -1221,6 +1581,8 @@ namespace PilMonitor
 
         void Quit()
         {
+            try { listeners.CloseAll(); } catch { }
+            try { if (devices != null) devices.DestroyHandle(); } catch { }
             tray.Visible = false; tray.Dispose();
             ExitThread();
         }
@@ -1265,13 +1627,18 @@ namespace PilMonitor
                 try { mon.AirPods.Start(); } catch (Exception ex) { File.AppendAllText(args[1], "BLE: " + ex.Message + "\r\n"); }
                 Thread.Sleep(35000);
                 var t0 = DateTime.Now; mon.Refresh(); var dur = DateTime.Now - t0;
+                string first; lock (mon.Timings) first = string.Join(" ", mon.Timings.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).Select(kv => kv.Key + "=" + kv.Value));
+                File.AppendAllText(args[1], "ilk tur kaynaklar (ms): " + first + "\r\n");
+                var t1 = DateTime.Now; mon.Refresh(); var dur2 = DateTime.Now - t1; // second pass: what a routine refresh costs
                 var sb = new System.Text.StringBuilder();
-                sb.AppendLine("sure: " + (int)dur.TotalMilliseconds + " ms, apple ads: " + mon.AirPods.AppleAds + ", ble: " + (mon.AirPods.LastError ?? "ok"));
+                sb.AppendLine("sure: " + (int)dur.TotalMilliseconds + " ms (ikinci: " + (int)dur2.TotalMilliseconds + " ms), apple ads: " + mon.AirPods.AppleAds + ", ble: " + (mon.AirPods.LastError ?? "ok"));
+                lock (mon.Timings) sb.AppendLine("kaynaklar (ms): " + string.Join(" ", mon.Timings.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).Select(kv => kv.Key + "=" + kv.Value)));
                 foreach (var d in mon.Current)
                     sb.AppendLine(string.Format("{0,-28} %{1,-4} sarj={2} bagli={3} {4}", d.Name, d.Percent, d.Charging, d.Connected, d.Detail));
                 File.AppendAllText(args[1], sb.ToString(), System.Text.Encoding.UTF8);
                 return;
             }
+            if (args.Length > 1 && args[0] == "--trace") TraceLog.File = args[1];
             bool created;
             using (var m = new Mutex(true, "PilMonitor_tek_kopya", out created))
             {
