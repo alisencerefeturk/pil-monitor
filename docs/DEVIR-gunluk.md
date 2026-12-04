@@ -2,6 +2,15 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-05 00:22 — yaygın cihazlar için pil desteği, kullanıcı dostu kurulum akışı
+
+- Kullanıcı isteği: internetten yaygın cihazların pil okuma yöntemlerini araştır, varsayılan olarak ekle; ajan kullanıcıya "şunları buldum" desin, birlikte test etsin, "başka cihaz var mı" diye sorsun.
+- Araştırma: 3 paralel alt ajan (oyun kolları; fare/klavye; kulaklıklar). Kaynaklar: Linux sürücüleri, SDL, Microsoft XInput belgeleri, HeadsetControl, openrazer, rivalcfg. Yalnız salt okuma sorguları seçildi; kod kopyalanmadı.
+- Yeni `MoreDevices.cs`: Xbox (XInput), DualShock 4, Switch (pasif), SteelSeries kulaklıklar (8 aile) ve fareler, HyperX Cloud II / Alpha, Logitech G kulaklıklar, Corsair Void / Virtuoso XT-SE, Razer fare/klavye. Logitech alıcı okuyucusuna 0x1000/0x1001/0x1F20 ve cihaz türü (0x0005 fn 2) eklendi.
+- `tools/detect.ps1`: tek destek tablosu (dogrulandi / test-edilmedi / kismi / desteklenmiyor), `-All` tanınmayan cihazlar (bilinen BT cihazlarının servisleri adresle eleniyor). AGENTS.md A bölümü: hazırlık → "şunları buldum" (3 grup) → birlikte test → "başka cihaz var mı" → başlat + otomatik başlatmayı sor → kapanış; geri bildirim notu biçimi.
+- Doğrulama: derleme temiz; kendi cihazlarla `--dump` önceki değerlerle aynı (G309 %70, Arctis %66–67, X82 %68, Game Deck %48), yenileme ~10–11 sn (önceki gibi); temiz klonda PS 5.1 ile `install.ps1 -NoStart` çıkış 0, `detect.ps1 -All -Dump` doğru, Run değeri değişmedi.
+- Doğrulanmadı: yeni eklenen okuyucuların hiçbiri gerçek cihazda denenmedi (bu makinede o cihazlar yok).
+
 ## 2026-12-05 00:04 — paylaşılan kullanıcıların ajanları için otomatik kurulum
 
 - Kullanıcı isteği: depo paylaşılan kişiler kendi AI ajanlarına verdiğinde kurulum ve cihaz tespiti otomatik yapılsın.
