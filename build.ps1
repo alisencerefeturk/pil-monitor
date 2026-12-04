@@ -1,4 +1,4 @@
-# PilMonitor.exe'yi Windows'un kendi .NET Framework derleyicisiyle derler (indirme gerekmez).
+﻿# PilMonitor.exe'yi Windows'un kendi .NET Framework derleyicisiyle derler (indirme gerekmez).
 $ErrorActionPreference = 'Stop'
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $wm = "$env:WINDIR\System32\WinMetadata"

@@ -1,0 +1,1 @@
+Bu depodaki bütün ajan kuralları [AGENTS.md](../AGENTS.md)'dedir; önce onu oku. Kullanıcı uygulamayı kurmanı istiyorsa "A. Kurulum" bölümünü sırayla uygula (`tools/detect.ps1` → `install.ps1` → otomatik başlatma için onay → `tools/detect.ps1 -Dump`).

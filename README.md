@@ -24,18 +24,30 @@ Ayrıntılar: [docs/PROTOKOLLER.md](docs/PROTOKOLLER.md).
 - %20 altı düşük pil ve "şarj tamamlandı" bildirimleri.
 - Windows ile başlat seçeneği (tepsi menüsü).
 
-## Derleme
+## Kurulum
 
-Ek kurulum gerekmez; Windows'ta hazır gelen .NET Framework 4 derleyicisi kullanılır.
+Windows 10/11 (64 bit) yeterli. Yönetici izni, indirme ya da ek program gerekmez; uygulama Windows'la gelen .NET Framework 4 derleyicisiyle yerelde derlenir.
 
-```powershell
-.\build.ps1
-.\PilMonitor.exe
-```
+**Yapay zekâ ajanıyla (önerilen):** Depoyu klonlayın, klasörü Claude Code / Codex / Cursor / Copilot / Gemini gibi bir ajanda açın ve **"bunu kur"** deyin. Ajan [AGENTS.md](AGENTS.md)'deki adımları uygular: cihazlarınızı tanır, derler, başlatır, Windows ile başlatmak için size sorar ve pil okumasını doğrular.
 
-Tanı için:
+**Elle:**
 
 ```powershell
-.\PilMonitor.exe --dump cikti.txt      # 35 sn dinler, okunan her şeyi yazar
-.\PilMonitor.exe --preview onizleme.png # örnek verilerle pencereyi çizer
+git clone https://github.com/alisencerefeturk/pil-monitor.git
+cd pil-monitor
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\detect.ps1             # hangi cihazlarınız destekleniyor
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Autostart       # derle, başlat, Windows ile başlat
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\detect.ps1 -Dump       # gerçek pil okuması (~40 sn)
 ```
+
+Kaldırma: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -Purge`, ardından klasörü silin.
+
+## Geliştirme
+
+```powershell
+.\build.ps1                               # yalnız derle
+.\PilMonitor.exe --dump cikti.txt         # 35 sn dinler, okunan her şeyi yazar
+.\PilMonitor.exe --preview onizleme.png   # örnek verilerle pencereyi çizer
+```
+
+Ajan kuralları ve devir notları: [AGENTS.md](AGENTS.md), [docs/](docs/).
