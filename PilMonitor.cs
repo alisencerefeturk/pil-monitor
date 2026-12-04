@@ -545,27 +545,34 @@ namespace PilMonitor
                 using (var s = new ManagementObjectSearcher("SELECT DeviceID, Name FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'"))
                 foreach (ManagementObject o in s.Get())
                 {
-                    string id = (string)o["DeviceID"];
-                    if (id == null || !(id.StartsWith(@"BTHLE\DEV_") || id.StartsWith(@"BTHENUM\DEV_"))) continue;
-                    var inp = o.GetMethodParameters("GetDeviceProperties");
-                    inp["devicePropertyKeys"] = new string[] { BatKey, ConnKey };
-                    var res = o.InvokeMethod("GetDeviceProperties", inp, null);
-                    var props = res["deviceProperties"] as ManagementBaseObject[];
-                    if (props == null) continue;
-                    object bat = null; bool conn = false;
-                    foreach (var p in props)
+                    // Errors stay per device: DualSense/AirPods report the battery key with an empty value
+                    // (type 0), and one bad device must not hide the ones after it (e.g. Game Deck).
+                    try
                     {
-                        string k = (string)p["KeyName"];
-                        if (k == BatKey) bat = p["Data"];
-                        else if (k == ConnKey && p["Data"] is bool) conn = (bool)p["Data"];
+                        string id = (string)o["DeviceID"];
+                        if (id == null || !(id.StartsWith(@"BTHLE\DEV_") || id.StartsWith(@"BTHENUM\DEV_"))) continue;
+                        var inp = o.GetMethodParameters("GetDeviceProperties");
+                        inp["devicePropertyKeys"] = new string[] { BatKey, ConnKey };
+                        var res = o.InvokeMethod("GetDeviceProperties", inp, null);
+                        var props = res["deviceProperties"] as ManagementBaseObject[];
+                        if (props == null) continue;
+                        int bat = -1; bool conn = false;
+                        foreach (var p in props)
+                        {
+                            string k = (string)p["KeyName"];
+                            object d = p["Data"];
+                            if (k == BatKey && (d is byte || d is sbyte || d is short || d is ushort || d is int || d is uint)) bat = Convert.ToInt32(d);
+                            else if (k == ConnKey && d is bool) conn = (bool)d;
+                        }
+                        if (bat < 0 || bat > 100 || !conn) continue;
+                        var st = new DeviceStatus();
+                        st.Key = "win:" + id; st.Name = (string)o["Name"]; st.Kind = "other";
+                        st.Percent = bat; st.Connected = true; st.Updated = DateTime.Now;
+                        st.ChargeKnown = false; // Windows'un pil özelliği şarj durumunu vermiyor
+                        if (st.Name == "Game Deck") { st.Icon = "gamedeck"; st.Kind = "deck"; }
+                        outList.Add(st);
                     }
-                    if (bat == null || !conn) continue;
-                    var st = new DeviceStatus();
-                    st.Key = "win:" + id; st.Name = (string)o["Name"]; st.Kind = "other";
-                    st.Percent = Convert.ToInt32(bat); st.Connected = true; st.Updated = DateTime.Now;
-                    st.ChargeKnown = false; // Windows'un pil özelliği şarj durumunu vermiyor
-                    if (st.Name == "Game Deck") { st.Icon = "gamedeck"; st.Kind = "deck"; }
-                    outList.Add(st);
+                    catch { }
                 }
             }
             catch { }
