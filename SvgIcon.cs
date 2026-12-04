@@ -47,11 +47,11 @@ namespace PilMonitor
             }
             else ic.view = new RectangleF(0, 0, F((string)root.Attribute("width"), 24), F((string)root.Attribute("height"), 24));
             var style = new Dictionary<string, string>();
-            Walk(root, style, ic);
+            Walk(root, style, ic, new System.Drawing.Drawing2D.Matrix());
             return ic.shapes.Count > 0 ? ic : null;
         }
 
-        static void Walk(XElement el, Dictionary<string, string> inherited, SvgIcon ic)
+        static void Walk(XElement el, Dictionary<string, string> inherited, SvgIcon ic, System.Drawing.Drawing2D.Matrix parentTf)
         {
             var st = new Dictionary<string, string>(inherited);
             foreach (var a in new[] { "fill", "stroke", "stroke-width", "fill-rule", "stroke-linecap", "stroke-linejoin", "opacity" })
@@ -59,6 +59,13 @@ namespace PilMonitor
                 var v = (string)el.Attribute(a);
                 if (v != null) st[a] = v.Trim();
             }
+            // The glyph is drawn in a single colour, so a light fill on the root (e.g. a white icon exported
+            // for dark backgrounds) only means "the glyph colour", not "cut-out".
+            if (el.Parent == null && st.ContainsKey("fill") && IsLight(st["fill"])) st["fill"] = "#000";
+            // Transforms accumulate down the tree (<g transform> applies to all children).
+            var tfm = parentTf.Clone();
+            var ownTf = (string)el.Attribute("transform");
+            if (ownTf != null) { var om = ParseTransform(ownTf); if (om != null) tfm.Multiply(om, MatrixOrder.Prepend); }
             var css = (string)el.Attribute("style");
             if (css != null)
                 foreach (var kv in css.Split(';'))
@@ -122,11 +129,10 @@ namespace PilMonitor
                 s.Cap = st.ContainsKey("stroke-linecap") && st["stroke-linecap"] == "round" ? LineCap.Round : st.ContainsKey("stroke-linecap") && st["stroke-linecap"] == "square" ? LineCap.Square : LineCap.Flat;
                 s.Join = st.ContainsKey("stroke-linejoin") && st["stroke-linejoin"] == "round" ? LineJoin.Round : st.ContainsKey("stroke-linejoin") && st["stroke-linejoin"] == "bevel" ? LineJoin.Bevel : LineJoin.Miter;
                 gp.FillMode = st.ContainsKey("fill-rule") && st["fill-rule"] == "evenodd" ? FillMode.Alternate : FillMode.Winding;
-                var tf = (string)el.Attribute("transform");
-                if (tf != null) { var m = ParseTransform(tf); if (m != null) gp.Transform(m); }
+                if (!tfm.IsIdentity) gp.Transform(tfm);
                 ic.shapes.Add(s);
             }
-            foreach (var c in el.Elements()) Walk(c, st, ic);
+            foreach (var c in el.Elements()) Walk(c, st, ic, tfm);
         }
 
         static bool IsLight(string c)
