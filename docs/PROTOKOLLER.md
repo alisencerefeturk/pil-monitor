@@ -28,7 +28,7 @@ Her cihazın pil bilgisini nereden ve nasıl okuduğumuz. Bayt indeksleri, okuna
 - Apple üretici kimliği `0x004C`, tür `0x07`, ön ek `0x01`, model `0x2014` (AirPods Pro 2; eşleme tablosu kodda).
 - Durum baytındaki `0x20` biti sol/sağın yer değiştirip değiştirmediğini söyler (bit kapalı = ters).
 - Kulaklık dört bitleri 0–10 × %10; 15 = bilinmiyor. Şarj bayrakları 7. baytın üst dört bitinde, kutu seviyesi 7. baytın alt dört bitinde.
-- Active tarama gerekir. TP-Link BT dongle'ını yormamak için aralıklı: 3 dakikada bir 30 sn, açılır pencere açılınca 20 sn, bir BT cihazı bağlanınca 15 sn (dakikada en çok bir). Yayın farklı değer taşıyınca liste cihaz sorgusu olmadan hemen yeniden çizilir.
+- Active tarama gerekir. Zayıf BT adaptörlerini yormamak için aralıklı: 3 dakikada bir 30 sn, açılır pencere açılınca 20 sn, bir BT cihazı bağlanınca 15 sn (dakikada en çok bir). Yayın farklı değer taşıyınca liste cihaz sorgusu olmadan hemen yeniden çizilir.
 
 ## Attack Shark X82 Pro HE
 

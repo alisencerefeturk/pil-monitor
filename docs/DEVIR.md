@@ -9,7 +9,7 @@
 > Yalnız şu anki durum yazılır; en çok ~25 satır, her seferinde üstüne yazılır. Biten iş günlüğe taşınır.
 
 - **Şu an:** Uygulama çalışır durumda; 6 cihaz kaynağı okunuyor. Simgeler: AirPods kullanıcının kendi çizimi, diğerleri Codex gpt-6.2-sol (kullanıcı "AirPods dışı iyi" dedi). Depo paylaşılan kişilerin ajanlarıyla kurulabilir (AGENTS.md A bölümü: "şunları buldum" → birlikte test → "başka cihaz var mı"). Yaygın cihazlar için okuyucular eklendi (`MoreDevices.cs`), hepsi **test edilmedi**. Güncelleme artık olay tabanlı ve paralel (takma/çıkarma, Logitech pil bildirimi, AirPods yayını anında; açık pencere 4 sn'de bir; arka plan 60 sn).
-- **Git:** `main`, `origin/main` ile eşit (`bd9bd1b` pushlandı; GitHub private `alisencerefeturk/pil-monitor`).
+- **Git:** `main`, `origin/main` ile eşit; GitHub **public** `alisencerefeturk/pil-monitor` (2026-12-05'ten beri).
 - **Sıradaki adım:** Kullanıcıyla kablo tak/çıkar testi (`--trace` günlüğünde "takıldı" → "yenilendi" ~1 sn). Ardından paylaşılan kullanıcılardan gelen geri bildirimlerle `test-edilmedi` okuyucuları doğrula.
 - **Çalışan işçiler:** yok
 - **Kullanıcıdan beklenen:** yok
@@ -31,4 +31,4 @@
 
 ## Geçici (kaybolabilir)
 
-- Codex istemleri ve simge sayfası betiği: `C:\Users\pc\AppData\Local\Temp\claude\s\235887927462\scratchpad\` (`codex-sol.md`, `sheet.ps1`).
+- (yok)

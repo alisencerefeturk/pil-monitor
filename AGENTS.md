@@ -138,7 +138,7 @@ Kullanıcı isterse depo sahibine iletmesi için bir not hazırla (sohbette, dos
 - `docs/DEVIR.md` "▶ BURADAN DEVAM ET" yalnız **şu anki** durumu anlatır ve her seferinde üstüne yazılır. Biten işin ayrıntısı (dosyalar, commit'ler, doğrulama) `docs/DEVIR-gunluk.md`'nin en üstüne taşınır.
 - Saat `Get-Date` ile alınır (Europe/Istanbul); "dün/yarın" yazılmaz; dosya yolları tam yazılır. Bilinmeyen şey "doğrulanmadı" diye yazılır, uydurulmaz.
 - Oturum kapanmadan ya da kota %85'i geçmeden önce devir yazılır. Claude Code'da "devir yaz" → `proje-kur` skill'i.
-- Depo sahibinin makinesinde bilgisayarın genel bakım kaydı ayrıca `C:\Users\pc\Documents\PC Rep\KAYITLAR.md`'dedir (K-014…K-016); cihaz/sürücü bulguları oraya da kısaca yazılır. Başka makinede bu dosya yoktur, atla.
+- Depo sahibi kendi makinesinde depo dışında ayrı bir bakım kaydı tutar; o makinede çalışırken cihaz/sürücü bulguları oraya da kısaca yazılır. Başka makinede böyle bir kayıt yoktur, atla.
 
 ### Kararlar ve sorular
 

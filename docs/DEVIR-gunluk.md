@@ -2,6 +2,12 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-05 — depo public yapıldı
+
+- Kullanıcı isteği: public yap, insanlarla paylaşılacak, kişisel veri olmasın.
+- Tarama (bütün commit'ler): e-posta, isim, MAC/BT adresi, seri no, token, IP yok; yazar/committer yalnız GitHub noreply kimliği. Güncel belgelerden depo sahibinin yerel klasör yolları, bakım kaydı yolu ve geçici klasör yolu çıkarıldı.
+- Eski commit'lerde `C:\Users\pc\…` biçiminde yerel yollar kalıyor; kişisel veri olmadığı için geçmiş yeniden yazılmadı (force push gerekirdi).
+
 ## 2026-12-05 00:38 — anlık güncelleme (olay tabanlı + paralel yenileme)
 
 - Kullanıcı isteği: "Apple gibi anlık" olsun, ama uygulamanın verimliliği bozulmasın. Yapan: Claude Opus 5.5, ana hesap.
@@ -47,7 +53,7 @@ En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya g
 ## 2026-12-04 23:24 — proje düzeni kuruldu
 
 - `proje-kur` skill'i (hafif profil), Claude Opus 5.5, ana hesap, ev PC'si: AGENTS.md, CLAUDE.md, README.md, .gitignore, .githooks/commit-msg, docs/DEVIR.md, docs/DEVIR-gunluk.md, docs/KARARLAR.md, docs/PROTOKOLLER.md.
-- Proje `C:\Users\pc\Documents\PC Rep\PilMonitor`'dan `C:\Users\pc\Desktop\Projects\PilMonitor`'a taşındı; otomatik başlatma (`HKCU\…\Run\PilMonitor`) yeni yola çevrildi.
+- Proje eski çalışma klasöründen ayrı proje klasörüne taşındı; otomatik başlatma (`HKCU\…\Run\PilMonitor`) yeni yola çevrildi.
 - Simgeler Codex `gpt-6.2-sol` ile baştan çizildi (kullanıcı önceki seti "çocuksu" bulup reddetti).
 - Git: `main`, ilk commit, GitHub private `alisencerefeturk/pil-monitor`, push edildi.
-- Önceki geçmiş (cihaz protokollerinin bulunuşu, tasarım turları): `C:\Users\pc\Documents\PC Rep\KAYITLAR.md` K-014.
+- Önceki geçmiş (cihaz protokollerinin bulunuşu, tasarım turları): depo sahibinin yerel bakım kaydında.
