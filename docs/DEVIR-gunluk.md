@@ -2,6 +2,12 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-04 23:54 — AirPods simgesi, SVG çizici, DualSense teşhisi
+
+- Codex 3 AirPods varyantı çizdi; kullanıcı beğenmedi, kendi SVG'sini verdi → `icons/airpods-pro2.svg` + `earbuds.svg` (commit f4d62f4).
+- `SvgIcon.cs`: `<g transform>` artık alt öğelere uygulanıyor (birikimli matris); kökteki beyaz `fill` oyuk değil glif rengi sayılıyor. Diğer simgeler görsel olarak değişmedi (simge sayfası çizilip bakıldı).
+- DualSense "şarj olmuyor mu?" sorusu: ham BT raporu `[54]` 23:36'da `0x10` (şarj, seviye 0), 23:52'de `0x11` (şarj, seviye 1) → cihaz şarj oluyor, uygulama doğru okuyor. Arada 23:38–23:52 kumanda BT'den düştü (HID yolu yok, hata 2).
+
 ## 2026-12-04 23:24 — proje düzeni kuruldu
 
 - `proje-kur` skill'i (hafif profil), Claude Opus 5.5, ana hesap, ev PC'si: AGENTS.md, CLAUDE.md, README.md, .gitignore, .githooks/commit-msg, docs/DEVIR.md, docs/DEVIR-gunluk.md, docs/KARARLAR.md, docs/PROTOKOLLER.md.
