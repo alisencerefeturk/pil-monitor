@@ -17,6 +17,8 @@
 
 ## 1. Mevcut koddaki hatalar (önce bunlar — düşük risk, yüksek güven)
 
+> **2026-12-12 (sürüm 1.1.0) düzeltildi:** SteelSeries maddelerinin hepsi (+ Arctis Pro Wireless okuyucusu ve eksik SteelSeries PID'leri), Razer (Mamba, bekleme süresi, "00" cevabı, AA pilli fareler, yuvarlama, kablolu klavye PID'leri, Joro), Logitech 0x1000 / 0x1F20 / 0x1001 eğrileri, Corsair Void ve Virtuoso, Xbox 10/40/70/100, aynı modelden iki kol (DS4, Switch), DS4 adaptör etiketi ve Bluetooth `[1]&0x80` denetimi, Switch "dolu", detect.ps1 ASUS/MSI. **Kalan:** Logitech kısa koleksiyon / HID++ 1.0 / doğrudan bağlı cihazlar ve G535 (yeni özellik sayılır), Corsair kablolu Virtuoso PID'leri, iki DualSense'in aynı anahtarı, DualSense/DS4 Bluetooth `0x05` (açık soru).
+
 - **SteelSeries:** Arctis 9 cevabı `0x20`'yi yankılamıyor (`[1]=AA`), okuyucu hiç değer döndüremez. Arctis 7 ve Arctis 1 ailesi yanlış koleksiyonu seçebilir (doğrusu `FF43:0202`). Arctis 7+ / Nova 5 bağlı denetimi `[2]==3` olmalı; NovaLevel'de `[4]==2` "dolu", şarj değil (Nova 7 Gen 2'deki "02 = dolu" tahminini de doğrular). Arctis 7 kapalıyken de değer gösteriyor (`06 14` ile bağlantı sorulmalı).
 - **Razer:** Mamba Wireless PID'leri ters (0072 alıcı, 0073 kablo). Sabit 60 ms bekleme Orochi V2 için kısa (400 ms gerekir). BlackWidow V4 kablolu PID'leri (02B9, 02D7, 02D4) ve Joro (02CD) eksik.
 - **Logitech:** 0x1000 şarjda %0 gösteriyor. 0x1F20 voltajı yanlış eğriyle çevriliyor (3700 mV → %11, doğrusu ~%57). HID++ kısa koleksiyon (`FF00/0001`) açılmıyor: eski HID++ 1.0 cihazlar bu yüzden okunamıyor. Doğrudan bağlı (kablolu mod / Bluetooth) Logitech cihazları hiç okunmuyor.

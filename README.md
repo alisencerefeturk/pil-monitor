@@ -22,7 +22,7 @@ Kablosuz cihazların pil durumunu tek yerden gösteren Windows 11 sistem tepsisi
 | Grup | Modeller |
 |---|---|
 | Oyun kolları | Xbox (Kablosuz Adaptör / Bluetooth), DualShock 4, DualSense Edge, Switch Pro / Joy-Con (yalnız Steam/BetterJoy tam moddayken) |
-| Kulaklıklar | SteelSeries Arctis 1 / 7 / 7X / 7P / 7+ / 9, Nova 5, Nova 7 ailesi, Nova Pro Wireless · HyperX Cloud II Wireless, Cloud Alpha Wireless · Logitech G533 / G535 / G633 / G635 / G733 / G933 / G935 / G Pro X · Corsair Void ailesi, HS70, Virtuoso XT / SE |
+| Kulaklıklar | SteelSeries Arctis 1 / 7 / 7X / 7P / 7+ / 9 / Pro Wireless, Nova 3 / 4 / 5, Nova 7 ailesi, Nova Pro Wireless · HyperX Cloud II Wireless, Cloud Alpha Wireless · Logitech G533 / G535 / G633 / G635 / G733 / G933 / G935 / G Pro X · Corsair Void ailesi, HS70, Virtuoso XT / SE |
 | Fareler ve klavyeler | Razer (Viper, DeathAdder, Basilisk, Naga, Cobra, Orochi V2, BlackWidow / DeathStalker HyperSpeed…) · SteelSeries Aerox 3 / 5 / 9, Prime Wireless, Rival 3 Wireless · eski Logitech pil özellikleri |
 
 Ayrıntılar ve kaynaklar: [docs/PROTOKOLLER.md](docs/PROTOKOLLER.md). Hepsi yalnız okuma sorgusu kullanır; cihaz ayarlarına dokunulmaz.

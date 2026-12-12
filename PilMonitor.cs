@@ -305,7 +305,7 @@ namespace PilMonitor
             {
                 int mv = (r[4] << 8) | r[5]; int fl = r[6];
                 if (mv == 0) return;
-                st.Percent = HidUtil.VoltToPct(mv, null);
+                st.Percent = feat == 0x1F20 ? HidUtil.AdcToPct(mv) : HidUtil.VoltToPct(mv, null);
                 st.Detail = "yaklaşık (gerilimden)";
                 if (feat == 0x1001)
                 {
@@ -328,9 +328,13 @@ namespace PilMonitor
             else
             {
                 // 0x1000: [4]=%, [6]: 0 discharging, 1 charging, 2 almost full, 3 full, 4 slow charging, 5-7 errors
-                st.Percent = r[4] <= 100 ? r[4] : -1; int s = r[6];
+                // The level is only meaningful while discharging: devices send 0 in the other states (Linux kernel).
+                int s = r[6];
+                st.Percent = r[4] <= 100 ? r[4] : -1;
                 st.Charging = s == 1 || s == 2 || s == 4;
                 st.Full = s == 3;
+                if (st.Full) st.Percent = 100;
+                else if (s != 0 && st.Percent == 0) st.Percent = -1;
                 if (s >= 5 && s <= 7) st.Detail = "şarj hatası";
             }
             outList.Add(st);

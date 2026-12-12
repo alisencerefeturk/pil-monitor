@@ -58,7 +58,7 @@ Aşağıdakiler gerçek cihazda **denenmedi** (`tools/detect.ps1`'de `test-edilm
 
 ## Xbox kumandaları (XInput)
 
-- `xinput1_4.dll` `XInputGetBatteryInformation(index 0–3, tür 0 kol / 1 kulaklık)`. Tür: 0 bağlı değil, 1 kablolu (pil bilgisi yok), 2 alkalin, 3 NiMH. Seviye 0–3 → yaklaşık %5 / 25 / 55 / 85.
+- `xinput1_4.dll` `XInputGetBatteryInformation(index 0–3, tür 0 kol / 1 kulaklık)`. Tür: 0 bağlı değil, 1 kablolu (pil bilgisi yok), 2 alkalin, 3 NiMH. Seviye 0–3 → %10 / 40 / 70 / 100 (Microsoft'un GameInput eşlemesi; 2026-12-12'ye kadar 5/25/55/85 idi).
 - Xbox Kablosuz Adaptör'de güvenilir; Bluetooth'ta güvenilmez (Windows pil özelliği varsa o kullanılır, XInput kaydı atılır). USB'de "kablolu" döner, gösterilmez.
 - Kaynak: learn.microsoft.com XInputGetBatteryInformation / XINPUT_BATTERY_INFORMATION; devdocs.xbox.com.
 
@@ -80,7 +80,7 @@ Aşağıdakiler gerçek cihazda **denenmedi** (`tools/detect.ps1`'de `test-edilm
 - 0x1000 BATTERY_STATUS fonksiyon 0: [4] %, [6] durum (0 boşalıyor, 1 şarj, 2 neredeyse dolu, 3 dolu, 4 yavaş şarj, 5–7 hata).
 - 0x1001 BATTERY_VOLTAGE fonksiyon 0: [4..5] mV (büyük uçlu), [6] bayrak: bit7 açıksa bit0–2 = 0 şarj, 1 dolu, 2 şarj olmuyor.
 - 0x1F20 ADC_MEASUREMENT fonksiyon 0: [4..5] mV, [6] 0x01 boşalıyor, 0x03 şarj, 0x07 dolu.
-- Gerilim → yüzde: genel Li-ion eğrisi (yaklaşık). Cihaz türü: 0x0005 fonksiyon 2 (0 klavye, 3 fare, 8 kulaklık …).
+- Gerilim → yüzde: 0x1001 için Linux çekirdeğinin `hidpp20_map_battery_capacity` eğrisi, 0x1F20 için çekirdeğin ayrı `hidpp20_map_adc_measurement_1f20_capacity` tablosu (4030 mV = %100; 3700 mV ≈ %57). 0x1000: düzey yalnız boşalırken anlamlı; şarjda cihaz 0 yollar → bilinmiyor, durum 3 (dolu) → %100. Cihaz türü: 0x0005 fonksiyon 2 (0 klavye, 3 fare, 8 kulaklık …).
 - HID++ 1.0 (çok eski Unifying, kısa rapor 0x10, register 0x07/0x0D) **eklenmedi**: kısa rapor ayrı HID koleksiyonunda.
 - Kaynak: Linux `hid-logitech-hidpp.c`, Solaar.
 
@@ -95,17 +95,20 @@ Aşağıdakiler gerçek cihazda **denenmedi** (`tools/detect.ps1`'de `test-edilm
 
 | Model (PID) | Arayüz | Yaz | Ayrıştır |
 |---|---|---|---|
-| Nova 7 ailesi, yeni yazılım (22A1, 22A9, 22A5, 22A7, 2298, 2258, 229E, 22AD) | UsagePage FFC0 | `00 B0` | Gen 2 ile aynı: [2]=03 bağlı, [3] %, [4] 01 şarj / 02 dolu |
-| Nova 7 ilk yazılım (2202, 2206, 220A, 223A, 227A, 22A4) | FFC0 | `00 B0` | [3] seviye 0–4 (×25), [4] 00 kapalı, 01/02 şarj |
-| Arctis 7+ (220E, 2212, 2216, 2236) | FFC0 | `00 B0` | [2]=01 kapalı, [3] 0–4 (×25), [4]=01 şarj |
-| Nova 5 (2232, 2253) | FFC0 | `00 B0` | [2]=02 kapalı, [4] %, [5]=01 şarj |
-| Nova Pro Wireless (12E0, 12E5) | MI_04 | `06 B0` | [6] 0–8 (×12,5), [15] 01 kapalı, 02 şarj, 08 açık |
-| Arctis 1 / 7X / 7P (12B3, 12B6, 12D7, 12D5) | MI_03 | `06 12` | [2]=01 kapalı, [3] % (şarj bilgisi yok) |
-| Arctis 7 (1260, 12AD) | MI_05 | `06 18` | [2] % |
-| Arctis 9 (12C2, 12C4) | ilk satıcı arayüzü | `00 20` | [4] ham 0x64–0x9A → 0–100, [5]=01 şarj |
+| Nova 7 ailesi, yeni yazılım (22A1, 22A9, 22A5, 22A7, 2298, 2258, 229E, 22AD, 22AB) | UsagePage FFC0 | `00 B0` | Gen 2 ile aynı: [2]=03 bağlı, [3] %, [4] 01 şarj / 02 kabloda dolu / 03 pilde |
+| Nova 7 ilk yazılım (2202, 2206, 220A, 223A, 227A, 22A4), Nova 4 (12F2, 12F6) | FFC0 | `00 B0` | [3] seviye 0–4 (×25), [4] 00 kapalı, 01 şarj, 02 kabloda dolu |
+| Arctis 7+ (220E, 2212, 2216, 2236) | FFC0 | `00 B0` | [2]=03 bağlı (0/1/2 değil), [3] 0–4 (×25), [4] 01 şarj / 02 dolu |
+| Nova 5 (2232, 2253, 2264), Nova 3P/3X Wireless (2269, 226D) | FFC0 | `00 B0` | [2]=03 bağlı, [4] % (Linux çekirdeği 2253 için [3] diyor; HeadsetControl ve Linux-Arctis-Manager [4]), [5] 01 şarj / 02 dolu |
+| Nova Pro Wireless (12E0, 12E5, 225D) | MI_04 | `06 B0` | [6] 0–8 (×12,5), [15] 01 kapalı, 02 şarj, 04 dolu, 08 pilde |
+| Arctis 1 / 7X / 7P / Cyberpunk (12B3, 12B6, 12D7, 12D5, 12D0, 12D2) | MI_03, yalnız **FF43:0202** koleksiyonu | `06 12` | [2]=01 kapalı, [3] % (şarj bilgisi yok) |
+| Arctis 7 (1260, 12AD) | MI_05, yalnız **FF43:0202** (aynı arayüzdeki 000C ve FF00 cevap vermez) | `06 14`, sonra `06 18` | `06 14`: [2]=03 bağlı; `06 18`: [2] % |
+| Arctis 9 (12C2, 12C4) | MI_00 satıcı arayüzü | `00 20` | Cevap 0x20'yi yankılamaz: [1]=AA [2]=01 bağlı ([1]=55/03 kapalı), [4] ham 0x64–0x9A → 0–100, [5]=01 şarj |
+| Arctis Pro Wireless (1290) | MI_00, FF00:0001, numarasız | `00 41 AA`, sonra `00 40 AA` | Yankı yok, ilk cevap alınır. `41`: [1]=04 bağlı / 02 kapalı; `40`: [1] seviye 0–4 (×25). Şarj bilgisi yok (değiştirilebilir pil) |
 
-- Arctis Pro Wireless (1290): rapor kimlikleri belirsiz, eklenmedi. "Kaydet" (`06 09`) gibi komutlar asla gönderilmez.
-- Kaynak: HeadsetControl `lib/devices/steelseries_*.hpp`.
+- Asla gönderilmez: `06 09`, `00 09`, `00 90` (kaydet), Arctis Pro Wireless `09 AA` ve `90 AA` (kulaklığın belleğine yazar), Nova ailesinde `00 AA` (ses kipi değiştirir).
+- HeadsetControl Arctis Pro Wireless'ta Windows'ta zaman aşımına düşer çünkü baştaki `00` rapor kimliğini koymaz (HeadsetControl #588); bizim yazmamız doğru.
+- Tanınan bir modelin pil arayüzü bulunamazsa cihaz "tanındı, pil arayüzü bulunamadı" diye yine listelenir (eskiden hiç görünmüyordu).
+- Kaynak: HeadsetControl `lib/devices/steelseries_*.hpp` (PR #616: FF43:0202), Linux-Arctis-Manager, Linux `hid-steelseries-arctis.c`. Ayrıntı: [`arastirma/steelseries-hyperx.md`](arastirma/steelseries-hyperx.md).
 
 ## HyperX
 
@@ -116,15 +119,16 @@ Aşağıdakiler gerçek cihazda **denenmedi** (`tools/detect.ps1`'de `test-edilm
 
 ## Corsair kulaklıklar (1B1C)
 
-- Void / Void Pro / Void Elite Wireless, HS70 (0A0C, 0A2B, 1B23, 1B25, 1B27, 0A14, 0A16, 0A1A, 0A51, 0A55, 0A75, 0A38, 0A4F), UsagePage FFC5: çıkış raporu `C9 64` → giriş 0x64: [2] bit0–6 %, [3] 177 bağlı / 16 kablolu, [4] 4 dolu, 5 şarj. Şarjdayken yüzde ~54 puan yüksek gelir → gösterilmez.
-- Virtuoso XT (0A64) / SE (0A3E), UsagePage FF42: `02 09 02 0F 00` → rapor 01, [3]=00 ise [4..5] küçük uçlu 0–1000 (÷10); `02 09 02 10 00` → [4]=1 şarj.
-- Yeni "Bragi" cihazlar (Void V2, Virtuoso MAX, HS80 MAX) uyandırma el sıkışması istediği için eklenmedi. Corsair fare/klavye: belgelenmiş salt okuma sorgusu yok.
+- Void / Void Pro / Void Elite Wireless, HS70 (0A0C, 0A2B, 1B23, 1B25, 1B27, 0A14, 0A16, 0A1A, 0A51, 0A55, 0A75, 0A38, 0A4F), UsagePage FFC5: çıkış raporu `C9 64` → giriş 0x64: [2] bit0–6 %, [3] 177 kablosuz bağlı / 16 kablolu (o zaman pil bilgisi yok), [4] 0 pil bilgisi yok, 4 dolu, 5 şarj. Şarjdayken yüzde ~54 puan yüksek gelir → gösterilmez.
+- Virtuoso XT (0A64) / SE (0A3E), UsagePage FF42: `02 09 02 0F 00` → rapor 01, [3]=00 ise [4..5] küçük uçlu 0–1000 (÷10); `02 09 02 10 00` → [4] 1 şarj, 2 pilde, 3 dolu. Cevapta [1]=01 (kulaklıktan) ve [2]=02 (GET yankısı) denetlenir. Yalnız GET (02) gönderilir; yazılım kipi (`01 03 00 02`) asla.
+- Yeni "Bragi" cihazlar (Void V2, Virtuoso MAX, HS80 MAX) henüz eklenmedi; araştırmaya göre "uyandırma el sıkışması" yalnız GET'tir, salt okuma eklenebilir ([`arastirma/logitech-corsair.md`](arastirma/logitech-corsair.md) §6.3). Corsair fare/klavye: belgelenmiş salt okuma sorgusu yok.
 - Kaynak: Linux `hid-corsair-void.c`, HeadsetControl `corsair_*.hpp`.
 
 ## Razer fare ve klavyeler (1532)
 
 - 90 baytlık özellik raporu (Windows'ta rapor kimliği 0 ile 91): [1] durum, [2] işlem kimliği, [6] veri boyu 0x02, [7] sınıf 0x07, [8] komut 0x80 (pil) / 0x84 (şarj), [89] = [3..88] XOR.
-- SetFeature → ~60 ms bekle → GetFeature. [1]: 02 tamam, 01 meşgul (tekrar), 04 zaman aşımı (uykuda), 05 desteklenmiyor. [7]/[8] yankısı kontrol edilir; değer [10]: pil 0–255 → ×100/255, şarj 1.
+- SetFeature → modele göre bekle (çoğu 60 ms, Orochi V2 400 ms) → GetFeature. [1]: 02 tamam, 00 henüz işlenmedi (yeniden oku), 01 meşgul (yeniden gönder, en çok 5 kez), 04 zaman aşımı (uykuda), 05 desteklenmiyor. [7]/[8] yankısı kontrol edilir; değer [10]: pil 0–255 → yuvarlanarak ×100/255, şarj ≠0. AA pilli fareler (Basilisk X, Basilisk V3 X, Orochi V2) için şarj sorulmaz.
+- Mamba Wireless: 0072 alıcı, 0073 kablo (2026-12-12'ye kadar ters yazılıydı).
 - İşlem kimliği modele göre: 0xFF (Viper Ultimate, Basilisk X), 0x3F (DeathAdder V2 Pro, Mamba Wireless, BlackWidow V3 Pro kablolu), 0x1F (yeni fareler), 0x9F (kablosuz klavyeler). PID listesi `MoreDevices.cs`'de.
 - Kaynak: openrazer `driver/razercommon.*`, `razermouse_driver.*`, `razerkbd_driver.*`; uchroma protokol notları.
 
@@ -137,4 +141,4 @@ Aşağıdakiler gerçek cihazda **denenmedi** (`tools/detect.ps1`'de `test-edilm
 
 ## Eklenmeyenler
 
-Razer kulaklıklar (BlackShark V2 Pro, Barracuda X: belgelenmiş/salt okuma yolu yok), Switch kollarını tam rapora alma (yazma ister), Corsair Bragi cihazları ve fare/klavyeleri, Kingston Cloud II, Cloud Flight, G Pro X 2, Arctis Pro Wireless, Logitech HID++ 1.0. Bluetooth kulaklık/kulak içi kulaklıkların çoğu (Sony, Bose, Jabra, Samsung …) pilini Windows'a bildirir (çoğu eller serbest profiliyle) ve genel yoldan görünür.
+Razer kulaklıklar (BlackShark V2 Pro yalnız "uzak kip"e geçince cevap verir — mod değişikliği; BlackShark V2 HyperSpeed için salt okuma yolu var, henüz eklenmedi), Arctis 9X (HID değil), Switch kollarını tam rapora alma (yazma ister), Corsair Bragi cihazları ve fare/klavyeleri, Kingston Cloud II, Cloud Flight, G Pro X 2 (salt okuma yolu bulundu, henüz eklenmedi), Logitech HID++ 1.0 (kısa koleksiyon açılmadığı için). Bluetooth kulaklık/kulak içi kulaklıkların çoğu (Sony, Bose, Jabra, Samsung …) pilini Windows'a bildirir (çoğu eller serbest profiliyle) ve genel yoldan görünür.

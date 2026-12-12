@@ -43,14 +43,16 @@ Add-Dev '046D' @('0AF7') 'Logitech G Pro X 2 LIGHTSPEED' 'desteklenmiyor' 'Farkl
 # SteelSeries
 Add-Dev '1038' @('227E') 'SteelSeries Arctis Nova 7 Gen 2' 'dogrulandi' ''
 Add-Dev '1038' @('227C') 'SteelSeries Arctis Nova 7 Gen 2 (kablo)' 'dogrulandi' 'Kablo takılı = şarj oluyor sayılır.'
-Add-Dev '1038' @('22A1', '22A9', '22A5', '22A7', '2298', '2258', '229E', '22AD', '2202', '2206', '220A', '223A', '227A', '22A4') 'SteelSeries Arctis Nova 7 / 7X / 7P' 'test-edilmedi' ''
+Add-Dev '1038' @('22A1', '22A9', '22A5', '22A7', '2298', '2258', '229E', '22AD', '22AB', '2202', '2206', '220A', '223A', '227A', '22A4') 'SteelSeries Arctis Nova 7 / 7X / 7P' 'test-edilmedi' ''
+Add-Dev '1038' @('12F2', '12F6') 'SteelSeries Arctis Nova 4' 'test-edilmedi' 'Yaklaşık (5 seviye).'
+Add-Dev '1038' @('2269', '226D') 'SteelSeries Arctis Nova 3 Wireless' 'test-edilmedi' ''
 Add-Dev '1038' @('220E', '2212', '2216', '2236') 'SteelSeries Arctis 7+' 'test-edilmedi' ''
-Add-Dev '1038' @('2232', '2253') 'SteelSeries Arctis Nova 5' 'test-edilmedi' ''
-Add-Dev '1038' @('12E0', '12E5') 'SteelSeries Arctis Nova Pro Wireless' 'test-edilmedi' ''
-Add-Dev '1038' @('12B3', '12B6', '12D7', '12D5') 'SteelSeries Arctis 1 / 7X / 7P Wireless' 'test-edilmedi' 'Şarj durumu bildirmez.'
+Add-Dev '1038' @('2232', '2253', '2264') 'SteelSeries Arctis Nova 5' 'test-edilmedi' ''
+Add-Dev '1038' @('12E0', '12E5', '225D') 'SteelSeries Arctis Nova Pro Wireless' 'test-edilmedi' ''
+Add-Dev '1038' @('12B3', '12B6', '12D7', '12D5', '12D0', '12D2') 'SteelSeries Arctis 1 / 7X / 7P Wireless' 'test-edilmedi' 'Şarj durumu bildirmez.'
 Add-Dev '1038' @('1260', '12AD') 'SteelSeries Arctis 7' 'test-edilmedi' 'Şarj durumu bildirmez.'
 Add-Dev '1038' @('12C2', '12C4') 'SteelSeries Arctis 9' 'test-edilmedi' ''
-Add-Dev '1038' @('1290') 'SteelSeries Arctis Pro Wireless' 'desteklenmiyor' 'Protokol belirsiz.'
+Add-Dev '1038' @('1290') 'SteelSeries Arctis Pro Wireless' 'test-edilmedi' 'Yaklaşık (5 seviye), şarj bildirmez (değiştirilebilir pil).'
 Add-Dev '1038' @('1838', '183A', '1878', '187A') 'SteelSeries Aerox 3 Wireless' 'test-edilmedi' ''
 Add-Dev '1038' @('1852', '1854', '185C', '185E', '1860', '1862') 'SteelSeries Aerox 5 Wireless' 'test-edilmedi' ''
 Add-Dev '1038' @('1858', '185A', '1874', '1876') 'SteelSeries Aerox 9 Wireless' 'test-edilmedi' ''
@@ -66,7 +68,7 @@ Add-Dev '1B1C' @('0A0C', '0A2B', '1B23', '1B25', '1B27', '0A14', '0A16', '0A1A',
 Add-Dev '1B1C' @('0A64', '0A3E') 'Corsair Virtuoso XT / SE' 'test-edilmedi' ''
 # Razer
 Add-Dev '1532' @('007A', '007B', '0083', '007C', '007D', '0072', '0073', '00B6', '00B7', '00C2', '00C3', '00C4', '00C5', '00AA', '00AB', '00B9', '00A5', '00A6', '00C0', '00C1', '008F', '0090', '00A7', '00A8', '00AF', '00B0', '0086', '0088', '0080', '0077', '0094', '00B3') 'Razer kablosuz fare' 'test-edilmedi' ''
-Add-Dev '1532' @('0258', '0271', '0292', '0290', '0298', '0296', '02BA', '02D5', '02D2', '025A', '025C') 'Razer kablosuz klavye' 'test-edilmedi' ''
+Add-Dev '1532' @('0258', '0271', '0292', '0290', '0298', '0296', '02B9', '02BA', '02D7', '02D5', '02D4', '02D2', '025A', '025C', '02CD') 'Razer kablosuz klavye' 'test-edilmedi' ''
 # Attack Shark
 Add-Dev '3151' @('5026') 'Attack Shark 2.4 GHz alıcı (X82 Pro HE vb.)' 'dogrulandi' 'Şarj, kablo takılınca yüzdedeki sıçramadan anlaşılır.'
 Add-Dev '3151' @('5030') 'Attack Shark X82 Pro HE (USB modu)' 'dogrulandi' 'Pil alıcıdan okunur; USB modunda son okunan değer gösterilir.'
@@ -92,7 +94,7 @@ foreach ($d in Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue) {
         if (-not $found.ContainsKey($k)) { $found[$k] = [pscustomobject]@{ Cihaz = $s.Ad; VidPid = "$vid`:$prod"; Baglanti = $tr; Destek = $s.Durum; Not = $s.Not } }
         if ($id -match '([0-9A-F]{12})(_|$)') { [void]$knownMacs.Add($Matches[1].ToUpper()) }
     }
-    elseif ($All -and ($id -match '^(USB|HID|BTHENUM|BTHLE)') -and -not $unknown.ContainsKey($k) -and $vid -notin '8087', '8086', '1D6B', '0BDA', '13D3', '0489', '048D', '1462', '0B05', '26CE', '05E3', '2109', '1A40', '0424', '174C', '152D') {
+    elseif ($All -and ($id -match '^(USB|HID|BTHENUM|BTHLE)') -and -not $unknown.ContainsKey($k) -and $vid -notin '8087', '8086', '1D6B', '0BDA', '13D3', '0489', '048D', '26CE', '05E3', '2109', '1A40', '0424', '174C', '152D' -and -not ($vid -eq '1462' -and $prod -like '7*') -and -not ($vid -eq '0B05' -and [string]$d.FriendlyName -match 'AURA|LED')) {
         $vn = if ($VendorNames.ContainsKey($vid)) { $VendorNames[$vid] } else { '?' }
         $unknown[$k] = [pscustomobject]@{ Cihaz = [string]$d.FriendlyName; Uretici = $vn; VidPid = "$vid`:$prod"; Baglanti = $tr; Sinif = [string]$d.Class; Id = $id }
     }
