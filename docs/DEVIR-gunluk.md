@@ -2,6 +2,18 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-12 14:52 — okuyucu hata düzeltmeleri, Arctis Pro Wireless (Claude Opus 5.5, ana hesap)
+
+- Kullanıcı: "Evet, hataları düzelt" (araştırma özetinin 1. bölümü).
+- SteelSeries (`MoreDevices.cs` `SteelSeriesHeadsets`): Arctis 9 cevabı `[1]=AA [2]=01` ile eşleşiyor (eskiden hiç eşleşmezdi), MI_00 tercih; Arctis 7 ve Arctis 1 ailesi yalnız FF43:0202; Arctis 7 önce `06 14` ile bağlantıyı sorar; Arctis 7+ / Nova 5 bağlı = `[2]==3`; NovaLevel/7+/Nova 5/Nova Pro'da "dolu" ayrıldı. Yeni: Arctis Pro Wireless (`00 41 AA`, `00 40 AA`, numarasız, yankısız), PID'ler 22AB, 12F2/12F6 (Nova 4), 2264, 2269/226D (Nova 3 Wireless), 225D, 12D0/12D2. Pil arayüzü bulunamayan tanınmış kulaklık artık "tanındı, pil arayüzü bulunamadı" diye listelenir.
+- Razer: Mamba 0072/0073 düzeltildi; modele göre bekleme (Orochi V2 400 ms); `00` durumunda yeniden okuma; 5 deneme; AA pilli farelerde şarj sorulmaz; yüzde yuvarlanır; şarj `≠0`; kablolu BlackWidow V4 PID'leri 02B9/02D7/02D4 ve Joro 02CD.
+- Logitech: 0x1F20 için çekirdeğin ayrı tablosu (`HidUtil.AdcToPct`), Li-ion eğrisi çekirdeğin 0x1001 noktalarına çekildi; 0x1000 şarjda 0 → bilinmiyor, dolu → %100.
+- Corsair: Void `[3]==16` kabloda pil yok, `[4]==0` pil bilgisi yok; Virtuoso cevap denetimi (`[1]=01 [2]=02`), durum 3 = dolu.
+- Kollar: XInput %10/40/70/100; DS4 ve Switch için aynı modelden ikinci kola `#2` anahtarı (`HidUtil.UniqueKey`); DS4 adaptörü "kablosuz adaptör"; DS4 Bluetooth `[1]&0x80`; Switch şarjda seviye 8 = dolu. DualSense/DS4 Bluetooth `0x05` dokunulmadı (açık soru).
+- `tools/detect.ps1`: ASUS/MSI artık `-All`'da görünür (yalnız MSI 7xxx anakart ve ASUS AURA/LED gizli); tabloya yeni SteelSeries/Razer PID'leri; Arctis Pro Wireless `test-edilmedi`.
+- Belgeler: PROTOKOLLER (SteelSeries tablosu, asla gönderilmeyecek komutlar, Razer, Logitech eğrileri, Corsair, eklenmeyenler), README, `arastirma/OZET.md` durum notu. `surum.txt` 1.1.0.
+- Doğrulama: `build.ps1` uyarısız (1.1.0); `detect.ps1 -All` hatasız; `detect.ps1 -Dump`: G309 %70, X82 %83, DualSense %85, Dynamite Quattro %100, Game Deck %28 (doğrulanmış cihazlar etkilenmedi). Düzeltilen okuyucular gerçek cihazda **denenmedi**.
+
 ## 2026-12-12 14:40 — ikinci ekran simgesi, güncelleme düğmesi, uyumluluk araştırması (Claude Opus 5.5, ana hesap)
 
 - Kullanıcı: "uygulamayı çift monitörler arası taşınabilir ve güncelleme alabilir hale getir"; "eski bir SteelSeries kulaklığı algılamadı"; "kaç ajan gerekiyorsa çalıştır, popüler markaların her cihazı için uyumluluk araştırsın".
