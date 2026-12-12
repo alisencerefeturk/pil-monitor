@@ -2,6 +2,24 @@
 
 En yeni girdi en üstte. [`DEVIR.md`](DEVIR.md)'den taşınan ayrıntı buraya gelir. Her girdi şunları yazar: ne yapıldı (dosyalar, commit'ler), kim yaptı (model, hesap), kararlar, doğrulama (komut ve sonucu), açık kalanlar.
 
+## 2026-12-12 14:40 — ikinci ekran simgesi, güncelleme düğmesi, uyumluluk araştırması (Claude Opus 5.5, ana hesap)
+
+- Kullanıcı: "uygulamayı çift monitörler arası taşınabilir ve güncelleme alabilir hale getir"; "eski bir SteelSeries kulaklığı algılamadı"; "kaç ajan gerekiyorsa çalıştır, popüler markaların her cihazı için uyumluluk araştırsın".
+- **İkinci ekran** (`TaskbarBadge.cs`): seçilen ekranın görev çubuğuna (`Shell_TrayWnd` / `Shell_SecondaryTrayWnd`) katmanlı alt pencere; Windows 11'in XAML katmanının üstünde tutulur (yoksa görünmüyordu). Sol tık pencereyi o ekranda simgenin üstünde açar, sağ tık tepsi menüsü, sürükleme yerini değiştirir. Ayar `%APPDATA%\PilMonitor\ayarlar.txt` (`rozet=\\.\DISPLAY2:0`). Menü: "Görev çubuğunda simge" → ekran listesi. Tepsi simgesi çizimi `TrayApp.DrawIcon`'a ayrıldı.
+- **DPI:** `PilMonitor.manifest` (Per-Monitor V2 + Windows 8/10 bildirimi; katmanlı alt pencere bunu ister). Açılır pencere mantıksal 96-dpi birimlerle çizilir, açıldığı ekranın ölçeğiyle büyütülür; yazı tipleri piksel birimine çevrildi (önizleme aynı).
+- **Güncelleme** (`Updater.cs`, `surum.txt`): açılıştan 30 sn sonra ve 6 saatte bir `raw.githubusercontent.com/.../main/surum.txt`; yeni sürümde menüde "Güncelle → sürüm X", balon ve pencerenin altında "Güncelle ↑". Git klonunda `git pull --ff-only` + `build.ps1 -NoStop -Out`, değilse `codeload` zip + `build.ps1 -NoStop`; yeni exe `--apply-update` ile eskinin kapanmasını bekleyip dosyaları kopyalar ve yeniden başlatır. Komut satırı: `PilMonitor.exe --update [force]`. Sürüm `build.ps1`'de `surum.txt`'den exe'ye gömülür (`BuildInfo.Version`). `install.ps1 -Purge` artık `%LOCALAPPDATA%\PilMonitor`'u da siler.
+- **Araştırma:** 8 ajan; raporlar `docs/arastirma/*.md`, özet `docs/arastirma/OZET.md`. Kodda hiçbir okuyucu değiştirilmedi. Eski SteelSeries için en olası sebep: Arctis Pro Wireless (1290) okuyucusu yoktu (protokol artık biliniyor).
+- Kararlar: KARARLAR'a 2 satır (güncelleme, ikinci ekran simgesi) ve 3 açık soru. AGENTS.md: dosya tablosu, `surum.txt` artırma kuralı, sorun giderme satırları.
+- Doğrulama: `build.ps1` uyarısız; `--preview` değişmedi; ana ekranda simge görev çubuğunda görüldü, tıklama mesajıyla pencere simgenin üstünde açıldı (ekran görüntüsü). Git kipi güncelleme geçici iki klonla uçtan uca: 1.0.0 → 1.0.1, eski tepsi kapandı, yenisi aynı yoldan başladı. Temiz kopyada PS 5.1 `install.ps1 -NoStart` ve `detect.ps1` çalıştı; `.ps1` BOM'ları duruyor. `detect.ps1 -Dump` normal. **Doğrulanmadı:** ikinci ekran (şu an tek ekran bağlı), farklı ölçekli ekran, zip kipi (push gerekir), Explorer yeniden başlayınca simgenin geri gelmesi.
+
+## 2026-12-06 00:16 — X82 şarj/USB modu, Bluetooth hoparlör (Claude Opus 5.5, ana hesap)
+
+- Kullanıcı: "klavye şarj oluyor ama görmüyor; USB moduna alınca pasif oluyor", sonra "bağlı Bluetooth hoparlörü de ekleyelim".
+- X82 (`PilMonitor.cs` `AttackShark`): alıcı cevabında şarj bayrağı yok (kablo tak/çıkar kayıtlarında `[7]` hep `FF`, `COL05` rapor yok). Kablo takılınca yüzde ~25 puan sıçrıyor; ≥10 puan değişim bir sonraki okumayla doğrulanınca şarj durumu değişir. `0` okuması (USB'den dönüşte ~15 sn) yok sayılır. Durum `son-durum.txt`'den 3 saate kadar geri yüklenir. USB modunda klavye `3151:5030` olarak görünür, `F7`'ye pil vermez; bağlı + şarjda + son değer gösterilir. `tools/detect.ps1`'e `5030` eklendi.
+- İlk sürümde USB'den dönüşteki `0 → 74` "takıldı" sanıldı (kullanıcı bildirdi); doğrulama adımı ve 0 süzgeci bununla eklendi.
+- Bluetooth (`WinBattery`): özellikler tek tek istenir (biri boşsa bütün çağrı "Not found" veriyordu). HFP "Hands-Free AG" düğümündeki pil adres eşleşmesiyle alınır; yeni tür `speaker` (sınıf kodu alt sınıf 5 ya da ad). Simge `icons/speaker.svg`: Codex `gpt-6.2-sol`. `tools/detect.ps1` de HF düğümüne bakıyor (PS 5.1 ile denendi: hoparlör %80 listelendi).
+- Doğrulama: `build.ps1` temiz; `--dump`: Dynamite Quattro %80 (Windows özelliği %80), Game Deck %100, X82 %65; `--preview` hoparlör simgesiyle doğru. X82 şarj ⚡ ilk sürümde takınca yandı (%73 → %97); 2. düzeltme kullanıcıyla **doğrulanmadı**. Temiz klon + PS 5.1 kurulum denemesi yapılmadı (kurulum akışı değişmedi; `detect.ps1` yalnız tabloya satır).
+
 ## 2026-12-05 — depo public yapıldı
 
 - Kullanıcı isteği: public yap, insanlarla paylaşılacak, kişisel veri olmasın.
