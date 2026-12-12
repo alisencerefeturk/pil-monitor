@@ -1027,7 +1027,7 @@ namespace PilMonitor
             return Green;
         }
 
-        static GraphicsPath Rounded(RectangleF r, float rad)
+        public static GraphicsPath Rounded(RectangleF r, float rad)
         {
             var p = new GraphicsPath(); float d = rad * 2;
             p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
@@ -1215,21 +1215,34 @@ namespace PilMonitor
 
         List<Cell> cells = new List<Cell>();
         const int Pad = 16, HeadH = 42, Cols = 4, CellH = 112, FootH = 34, Ring = 58;
-        Font fHead = new Font("Segoe UI Semibold", 11f), fPct = new Font("Segoe UI Semibold", 11f), fName = new Font("Segoe UI", 8.25f), fFoot = new Font("Segoe UI", 8.5f);
+        // Pixel units: the window and the preview both draw in 96-dpi logical units under a scale transform.
+        Font fHead = new Font("Segoe UI Semibold", 14.67f, GraphicsUnit.Pixel), fPct = new Font("Segoe UI Semibold", 14.67f, GraphicsUnit.Pixel), fName = new Font("Segoe UI", 11f, GraphicsUnit.Pixel), fFoot = new Font("Segoe UI", 11.33f, GraphicsUnit.Pixel), fLink = new Font("Segoe UI Semibold", 11.33f, GraphicsUnit.Pixel);
         static readonly Color Bg = Color.FromArgb(28, 28, 30), Track = Color.FromArgb(58, 58, 60), Inner = Color.FromArgb(44, 44, 46);
         int hover = -1;
         public DateTime UpdatedAt;
+        float S = 1f; int LW, LH;           // monitor scale and logical (96-dpi) size
+        public DateTime HiddenAt;           // a click on the tray icon / badge that closed the window must not reopen it
+        public string UpdateLabel;          // footer link ("Güncelle 1.1.0") when an update is available
+        RectangleF updHit;
+        public event Action UpdateClicked;
 
         public Popup()
         {
             FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual;
-            BackColor = Bg; Width = 2 * Pad + Cols * 86; DoubleBuffered = true; KeyPreview = true;
-            Deactivate += (s, e) => Hide();
+            BackColor = Bg; DoubleBuffered = true; KeyPreview = true;
+            LW = 2 * Pad + Cols * 86; LH = HeadH + CellH + FootH; ApplySize();
+            Deactivate += (s, e) => { Hide(); HiddenAt = DateTime.Now; };
             KeyDown += (s, e) => { if (e.KeyCode == Keys.Escape) Hide(); };
             MouseMove += (s, e) =>
             {
-                int h = cells.FindIndex(c => c.Hit.Contains(e.Location));
+                var p = new PointF(e.X / S, e.Y / S);
+                int h = cells.FindIndex(c => c.Hit.Contains(p));
                 if (h != hover) { hover = h; Invalidate(); }
+                Cursor = UpdateLabel != null && updHit.Contains(p) ? Cursors.Hand : Cursors.Default;
+            };
+            MouseClick += (s, e) =>
+            {
+                if (UpdateLabel != null && updHit.Contains(new PointF(e.X / S, e.Y / S))) { Hide(); var u = UpdateClicked; if (u != null) u(); }
             };
             MouseLeave += (s, e) => { if (hover != -1) { hover = -1; Invalidate(); } };
         }
@@ -1271,33 +1284,42 @@ namespace PilMonitor
             }
             cells = list;
             int rows = Math.Max(1, (cells.Count + Cols - 1) / Cols);
-            Height = HeadH + rows * CellH + FootH;
+            LH = HeadH + rows * CellH + FootH;
+            ApplySize();
             if (hover >= cells.Count) hover = -1; // live updates must not drop the hovered cell's details
             Invalidate();
         }
 
         public void ShowNear(Point cursor)
         {
+            // The process is per-monitor DPI aware: size the window for the monitor it opens on.
+            S = Dpi.ForPoint(cursor);
+            int w = (int)Math.Ceiling(LW * S), h = (int)Math.Ceiling(LH * S), m = (int)(8 * S);
             var wa = Screen.FromPoint(cursor).WorkingArea;
-            int x = Math.Min(Math.Max(cursor.X - Width / 2, wa.Left + 8), wa.Right - Width - 8);
-            int y = wa.Bottom - Height - 8;
-            if (cursor.Y < wa.Top + 50) y = wa.Top + 8;
-            Location = new Point(x, y);
+            int x = Math.Min(Math.Max(cursor.X - w / 2, wa.Left + m), wa.Right - w - m);
+            int y = wa.Bottom - h - m;
+            if (cursor.Y < wa.Top + 50) y = wa.Top + m;
+            SetBounds(x, y, w, h);
             Show(); Activate();
         }
 
-        protected override void OnPaint(PaintEventArgs e) { PaintTo(e.Graphics); }
+        void ApplySize() { Size = new Size((int)Math.Ceiling(LW * S), (int)Math.Ceiling(LH * S)); }
+
+        protected override void OnPaint(PaintEventArgs e) { e.Graphics.ScaleTransform(S, S); PaintTo(e.Graphics); }
+
+        // Logical size for the --preview renderer.
+        public Size LogicalSize { get { return new Size(LW, LH); } }
 
         public void PaintTo(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
-            using (var pen = new Pen(Color.FromArgb(62, 62, 64))) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var pen = new Pen(Color.FromArgb(62, 62, 64))) g.DrawRectangle(pen, 0, 0, LW - 1, LH - 1);
             using (var b = new SolidBrush(Color.White)) g.DrawString("Piller", fHead, b, Pad - 2, 12);
             var gray = Color.FromArgb(152, 152, 157);
             if (cells.Count == 0)
                 using (var b = new SolidBrush(gray)) g.DrawString("Cihaz bulunamadı / taranıyor…", fFoot, b, Pad, HeadH + 40);
 
-            float cw = (Width - 2f * Pad) / Cols;
+            float cw = (LW - 2f * Pad) / Cols;
             for (int i = 0; i < cells.Count; i++)
             {
                 var c = cells[i];
@@ -1333,11 +1355,21 @@ namespace PilMonitor
             }
 
             // alt satır: üzerine gelinen cihazın durumu, yoksa güncelleme saati
-            using (var pen = new Pen(Color.FromArgb(48, 48, 50))) g.DrawLine(pen, Pad, Height - FootH, Width - Pad, Height - FootH);
+            using (var pen = new Pen(Color.FromArgb(48, 48, 50))) g.DrawLine(pen, Pad, LH - FootH, LW - Pad, LH - FootH);
+            float footW = LW - 2 * Pad + 4;
+            if (UpdateLabel != null)
+            {
+                // Update link at the right end of the footer.
+                var lf = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap };
+                float lw = g.MeasureString(UpdateLabel, fLink).Width + 4;
+                updHit = new RectangleF(LW - Pad - lw, LH - FootH, lw + 2, FootH);
+                using (var b = new SolidBrush(Gfx.Blue)) g.DrawString(UpdateLabel, fLink, b, new RectangleF(updHit.X, updHit.Y, lw, FootH), lf);
+                footW -= lw + 8;
+            }
             string foot = hover >= 0 && hover < cells.Count ? cells[hover].Status
                         : (UpdatedAt == DateTime.MinValue ? "taranıyor…" : "güncellendi " + UpdatedAt.ToString("HH:mm") + " · ayrıntı için simgenin üzerine gel");
             var ff = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap, LineAlignment = StringAlignment.Center };
-            using (var b = new SolidBrush(gray)) g.DrawString(foot, fFoot, b, new RectangleF(Pad - 2, Height - FootH, Width - 2 * Pad + 4, FootH), ff);
+            using (var b = new SolidBrush(gray)) g.DrawString(foot, fFoot, b, new RectangleF(Pad - 2, LH - FootH, footW, FootH), ff);
         }
     }
 
@@ -1511,18 +1543,38 @@ namespace PilMonitor
             ui = new Control(); ui.CreateControl();
             popup = new Popup();
             var menu = new ContextMenuStrip();
-            menu.Items.Add("Göster", null, (s, e) => ShowPopup());
+            menu.Items.Add("Göster", null, (s, e) => ShowPopup(Cursor.Position));
             menu.Items.Add("Şimdi yenile", null, (s, e) => { mon.AirPods.Burst(20000); mon.InvalidateHid(); Logitech.ForceScan(); Kick(); });
             autoItem = new ToolStripMenuItem("Windows ile başlat", null, (s, e) => ToggleAutostart());
             autoItem.Checked = IsAutostart();
             menu.Items.Add(autoItem);
+            // Taskbar badge per screen (Windows shows tray icons only on the primary screen's taskbar).
+            var screensItem = new ToolStripMenuItem("Görev çubuğunda simge");
+            screensItem.DropDownItems.Add("(ekranlar)");
+            screensItem.DropDownOpening += (s, e) => FillScreens(screensItem);
+            menu.Items.Add(screensItem);
+            menu.Items.Add(new ToolStripSeparator());
+            updItem = new ToolStripMenuItem("Güncellemeleri denetle", null, (s, e) => OnUpdateItem());
+            menu.Items.Add(updItem);
+            var verItem = new ToolStripMenuItem("Sürüm " + Updater.Current) { Enabled = false };
+            menu.Items.Add(verItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Çıkış", null, (s, e) => Quit());
+            this.menu = menu;
             tray = new NotifyIcon();
             tray.ContextMenuStrip = menu; tray.Text = "Pil durumu — taranıyor…";
             SetIcon(-1, false);
             tray.Visible = true;
-            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowPopup(); };
+            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowPopup(Cursor.Position); };
+            tray.BalloonTipClicked += (s, e) => { if (balloonIsUpdate) OnUpdateItem(); };
+            popup.UpdateClicked += OnUpdateItem;
+
+            badges = new Badges();
+            badges.LeftClick += p => ShowPopup(p);
+            badges.RightClick += p => { menu.Show(p); };
+
+            // Update check: shortly after start, then every 6 hours.
+            updTimer = new System.Threading.Timer(_ => CheckUpdate(false), null, 30000, 6 * 3600 * 1000);
 
             // Every refresh, whatever asked for it, ends here.
             mon.Changed += () =>
@@ -1586,12 +1638,105 @@ namespace PilMonitor
 
         void Kick() { mon.Request(); }
 
-        void ShowPopup()
+        void ShowPopup(Point at)
         {
+            // The click that closed the window (focus left it for the tray / badge) must not open it again.
+            if (!popup.Visible && (DateTime.Now - popup.HiddenAt).TotalMilliseconds < 300) return;
             popup.SetItems(mon.Current);
-            popup.ShowNear(Cursor.Position);
+            popup.ShowNear(at);
             mon.AirPods.Burst(20000);
             Kick();
+        }
+
+        // ---- görev çubuğu simgesi (ekran seçimi)
+        ContextMenuStrip menu; Badges badges;
+
+        void FillScreens(ToolStripMenuItem parent)
+        {
+            parent.DropDownItems.Clear();
+            int n = 0;
+            foreach (var sc in Screen.AllScreens.OrderBy(x => x.Bounds.X))
+            {
+                n++;
+                string dev = sc.DeviceName;
+                bool hasBar = TaskbarBadge.FindBar(dev) != IntPtr.Zero;
+                string label = "Ekran " + n + (sc.Primary ? " (ana)" : "") + (hasBar ? "" : " — görev çubuğu yok");
+                var it = new ToolStripMenuItem(label, null, (s, e) => badges.Toggle(dev)) { Checked = badges.IsOn(dev), Enabled = hasBar || badges.IsOn(dev) };
+                parent.DropDownItems.Add(it);
+            }
+            parent.DropDownItems.Add(new ToolStripSeparator());
+            parent.DropDownItems.Add(new ToolStripMenuItem("Simgeyi görev çubuğunda sürükleyerek yerini değiştirebilirsiniz") { Enabled = false });
+        }
+
+        // ---- güncelleme
+        ToolStripMenuItem updItem; System.Threading.Timer updTimer; bool balloonIsUpdate, updating, updNotified;
+
+        void ShowBalloon(string title, string text, ToolTipIcon icon, bool isUpdate)
+        {
+            balloonIsUpdate = isUpdate;
+            tray.ShowBalloonTip(isUpdate ? 10000 : 8000, title, text, icon);
+        }
+
+        void CheckUpdate(bool manual)
+        {
+            string err = null;
+            try { Updater.Check(); } catch (Exception e) { err = e.Message; }
+            try { ui.BeginInvoke(new Action(() => OnChecked(manual, err))); } catch { }
+        }
+
+        void OnChecked(bool manual, string err)
+        {
+            if (Updater.Available)
+            {
+                updItem.Text = "Güncelle → sürüm " + Updater.Latest;
+                updItem.Font = new Font(updItem.Font, FontStyle.Bold);
+                popup.UpdateLabel = "Güncelle ↑";
+                popup.Invalidate();
+                if (!updNotified || manual)
+                {
+                    updNotified = true;
+                    ShowBalloon("Güncelleme var", "PilMonitor " + Updater.Latest + " hazır. Kurmak için buraya ya da menüdeki Güncelle'ye tıklayın.", ToolTipIcon.Info, true);
+                }
+            }
+            else if (manual)
+            {
+                if (err != null) ShowBalloon("Güncelleme denetlenemedi", "İnternet bağlantısını kontrol edin. (" + err + ")", ToolTipIcon.Warning, false);
+                else ShowBalloon("Güncel", "En son sürümü kullanıyorsunuz (" + Updater.Current + ").", ToolTipIcon.Info, false);
+            }
+        }
+
+        void OnUpdateItem()
+        {
+            if (updating) return;
+            if (!Updater.Available)
+            {
+                updItem.Text = "Denetleniyor…";
+                ThreadPool.QueueUserWorkItem(_ => { CheckUpdate(true); try { ui.BeginInvoke(new Action(() => { if (!Updater.Available) updItem.Text = "Güncellemeleri denetle"; })); } catch { } });
+                return;
+            }
+            updating = true;
+            updItem.Enabled = false;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    Updater.Install(msg => { try { ui.BeginInvoke(new Action(() => { updItem.Text = msg; tray.Text = "PilMonitor — " + msg; })); } catch { } });
+                    ui.BeginInvoke(new Action(Quit));   // the new exe waits for this one to exit, then takes its place
+                }
+                catch (Exception e)
+                {
+                    string m = e.Message;
+                    try
+                    {
+                        ui.BeginInvoke(new Action(() =>
+                        {
+                            updating = false; updItem.Enabled = true; updItem.Text = "Güncelle → sürüm " + Updater.Latest;
+                            ShowBalloon("Güncelleme başarısız", (m.Length > 200 ? m.Substring(0, 200) : m) + "\nEski sürüm çalışmaya devam ediyor.", ToolTipIcon.Error, false);
+                        }));
+                    }
+                    catch { }
+                }
+            });
         }
 
         void Apply(List<DeviceStatus> list)
@@ -1610,7 +1755,7 @@ namespace PilMonitor
                 bool was;
                 if (!d.Connected) continue; // remembered values must not trigger notifications
                 if (d.Full && wasCharging.TryGetValue(d.Key, out was) && was)
-                    tray.ShowBalloonTip(6000, "Şarj tamamlandı", d.Name + " doldu, kabloyu çıkarabilirsin.", ToolTipIcon.Info);
+                    ShowBalloon("Şarj tamamlandı", d.Name + " doldu, kabloyu çıkarabilirsin.", ToolTipIcon.Info, false);
                 wasCharging[d.Key] = d.Charging;
             }
             if (tip.Length == 0) tip = "Pil durumu: bağlı cihaz yok";
@@ -1621,7 +1766,7 @@ namespace PilMonitor
                 if (d.Percent <= LowThreshold && !d.Charging)
                 {
                     if (warned.Add(d.Key))
-                        tray.ShowBalloonTip(8000, "Pil azaldı: " + d.Name, d.Name + " %" + d.Percent + " — şarja takmayı unutma.", ToolTipIcon.Warning);
+                        ShowBalloon("Pil azaldı: " + d.Name, d.Name + " %" + d.Percent + " — şarja takmayı unutma.", ToolTipIcon.Warning, false);
                 }
                 else if (d.Percent > LowThreshold + 5 || d.Charging) warned.Remove(d.Key);
             }
@@ -1638,8 +1783,21 @@ namespace PilMonitor
         {
             if (pct == iconPct && charging == iconCharging) return; // refreshes are frequent; redraw only on change
             iconPct = pct; iconCharging = charging;
+            if (badges != null) badges.SetState(pct, charging);
             int sz = Math.Max(16, SystemInformation.SmallIconSize.Width);
-            using (var bmp = new Bitmap(sz, sz))
+            using (var bmp = DrawIcon(sz, pct, charging))
+            {
+                IntPtr h = bmp.GetHicon();
+                tray.Icon = Icon.FromHandle(h);
+                if (lastIcon != IntPtr.Zero) DestroyIcon(lastIcon);
+                lastIcon = h;
+            }
+        }
+
+        // Tray icon and taskbar badge: ring of the lowest battery, its number (or a bolt while charging) inside.
+        public static Bitmap DrawIcon(int sz, int pct, bool charging)
+        {
+            var bmp = new Bitmap(sz, sz, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
@@ -1668,11 +1826,8 @@ namespace PilMonitor
                         g.DrawString(t, f, b, new RectangleF(0, 0.5f, sz, sz), fmt);
                     }
                 }
-                IntPtr h = bmp.GetHicon();
-                tray.Icon = Icon.FromHandle(h);
-                if (lastIcon != IntPtr.Zero) DestroyIcon(lastIcon);
-                lastIcon = h;
             }
+            return bmp;
         }
 
         static bool IsAutostart()
@@ -1694,6 +1849,7 @@ namespace PilMonitor
         {
             try { listeners.CloseAll(); } catch { }
             try { if (devices != null) devices.DestroyHandle(); } catch { }
+            try { if (badges != null) badges.Dispose(); } catch { }
             tray.Visible = false; tray.Dispose();
             ExitThread();
         }
@@ -1722,7 +1878,7 @@ namespace PilMonitor
                 var gd = mk("Game Deck", "deck", 55, false, false); gd.Icon = "gamedeck"; gd.ChargeKnown = false; l.Add(gd);
                 var sp = mk("ttec Dynamite Quattro", "speaker", 80, false, false); sp.ChargeKnown = false; l.Add(sp);
                 var pop = new Popup(); pop.UpdatedAt = DateTime.Now; pop.SetItems(l);
-                using (var bmp = new Bitmap(pop.Width * 2, pop.Height * 2))
+                using (var bmp = new Bitmap(pop.LogicalSize.Width * 2, pop.LogicalSize.Height * 2))
                 using (var g = Graphics.FromImage(bmp))
                 {
                     g.ScaleTransform(2, 2);
@@ -1748,6 +1904,19 @@ namespace PilMonitor
                 foreach (var d in mon.Current)
                     sb.AppendLine(string.Format("{0,-28} %{1,-4} sarj={2} bagli={3} {4}", d.Name, d.Percent, d.Charging, d.Connected, d.Detail));
                 File.AppendAllText(args[1], sb.ToString(), System.Text.Encoding.UTF8);
+                return;
+            }
+            if (args.Length > 3 && args[0] == "--apply-update")
+            {
+                // Started by the old version after it built this one: replace it, then start the installed copy.
+                int pid; int.TryParse(args[3], out pid);
+                Updater.Apply(args[1], args[2], pid);
+                return;
+            }
+            if (args.Length > 0 && args[0] == "--update")
+            {
+                // Command-line update (for scripts / agents): --update [force]. The result goes to guncelleme\son-guncelleme.txt.
+                Updater.RunFromCommandLine(args.Length > 1 && args[1] == "force");
                 return;
             }
             if (args.Length > 1 && args[0] == "--trace") TraceLog.File = args[1];

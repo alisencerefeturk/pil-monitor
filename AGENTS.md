@@ -13,8 +13,12 @@ Kablosuz cihazların (fare, klavye, kulaklık, oyun kolu, AirPods, Bluetooth cih
 | `PilMonitor.cs` | Uygulama: açılır pencere, tepsi, doğrulanmış okuyucular (Logitech, Arctis Nova 7 Gen 2, DualSense, Attack Shark, AirPods, Windows BT pili) |
 | `MoreDevices.cs` | Herkese açık protokol belgelerinden eklenen okuyucular (Xbox, DualShock 4, Switch, Razer, SteelSeries/HyperX/Logitech/Corsair kulaklıklar, SteelSeries fareler) — çoğu gerçek cihazda **test edilmedi** |
 | `SvgIcon.cs`, `icons/` | Simge çizici ve cihaz simgeleri (SVG; `PilMonitor.exe`'nin yanında durmalı) |
-| `build.ps1` | Yalnız derleme |
+| `TaskbarBadge.cs` | İkinci ekranın görev çubuğundaki simge, ekran ölçeği (DPI), `%APPDATA%\PilMonitor\ayarlar.txt` |
+| `Updater.cs`, `surum.txt` | Güncelle düğmesi: GitHub'daki `surum.txt` daha yüksekse kaynağı indirip yerelde derler |
+| `PilMonitor.manifest` | Per-Monitor V2 DPI ve Windows 8+ bildirimi (görev çubuğu simgesi için gerekli) |
+| `build.ps1` | Yalnız derleme (`-NoStop`, `-Out` güncelleyici içindir) |
 | `docs/PROTOKOLLER.md` | Her cihazın pilinin nasıl okunduğu ve kaynakları |
+| `docs/arastirma/` | 2026-12-12 marka marka uyumluluk araştırması; önce `OZET.md` (öncelik sırası, mevcut hatalar, asla gönderilmeyecek komutlar) |
 
 **Rolünü seç:** Kullanıcı uygulamayı kurmanı, cihazlarını tanımanı ya da bir sorunu çözmeni istiyorsa → **[A. Kurulum](#a-kurulum-kullanıcının-ajanı)**. Kodu değiştirmeni, yeni cihaz eklemeni istiyorsa → **[B. Geliştirme](#b-geliştirme)**.
 
@@ -88,7 +92,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Autostart
 
 ### 6. Kapanış
 
-Kısa bir özet ver ve şunu söyle: "Simge görev çubuğunun sağında; görünmüyorsa ^ okuna tıklayıp oradan görev çubuğuna sürükleyin. Tıklayınca tüm piller açılır; sağ tıkta 'Şimdi yenile' ve 'Çıkış' var. Kapalı cihazlar son okunan değerle soluk görünür."
+Kısa bir özet ver ve şunu söyle: "Simge görev çubuğunun sağında; görünmüyorsa ^ okuna tıklayıp oradan görev çubuğuna sürükleyin. Tıklayınca tüm piller açılır; sağ tıkta 'Şimdi yenile' ve 'Çıkış' var. Kapalı cihazlar son okunan değerle soluk görünür. İkinci ekranda da simge isterseniz sağ tık → 'Görev çubuğunda simge' → ekranı seçin. Yeni sürüm çıkınca menüde 'Güncelle' belirir."
 
 ### Geri bildirim (desteklenmeyen ya da 🧪 cihazlar)
 
@@ -110,6 +114,8 @@ Kullanıcı isterse depo sahibine iletmesi için bir not hazırla (sohbette, dos
 | `ExecutionPolicy` / "betik çalıştırılamaz" | Komutu `powershell -NoProfile -ExecutionPolicy Bypass -File …` biçiminde çalıştır. |
 | Derleme hatası (CSxxxx) | Depo eksik/bozuk indirilmiş olabilir; `git status` ile bak. Hatayı kullanıcıya göster. |
 | Simge yok | Gizli simgeler (^) menüsünde. Zaten çalışan bir kopya varsa ikincisi sessizce kapanır. |
+| İkinci ekranda simge yok / menüde "görev çubuğu yok" | Windows Ayarlar → Kişiselleştirme → Görev çubuğu → Görev çubuğu davranışları → "Görev çubuğumu tüm ekranlarda göster" açık olmalı. Kullanıcı kendisi açsın. |
+| Güncelleme başarısız | Sonuç `%LOCALAPPDATA%\PilMonitor\guncelleme\son-guncelleme.txt`'de. Eski sürüm çalışmaya devam eder. Git klonunda yerel değişiklik varsa `git pull --ff-only` reddeder: kullanıcıya göster. |
 | Fare/klavye görünüyor, pil yok | Uykuda olabilir: oynat/tuşa bas, `-Dump`'ı tekrarla. Logitech'te çok eski modeller (HID++ 1.0) okunmaz. Razer/SteelSeries farede üretici uygulamasını (Synapse/GG) kapatıp bir kez daha dene. |
 | Kulaklık "kapalı" diyor | Kulaklığı aç; alıcıya bağlanması birkaç saniye sürer. Corsair Void şarjdayken yüzde göstermez (cihaz yanlış bildirdiği için). |
 | DualSense / DualShock 4 yok | Kol uyuyorsa görünmez: PS tuşuna bas, tekrar dene. USB'de de Bluetooth'ta da okunur. |
@@ -128,6 +134,7 @@ Kullanıcı isterse depo sahibine iletmesi için bir not hazırla (sohbette, dos
 2. **[`docs/DEVIR.md`](docs/DEVIR.md)** "▶ BURADAN DEVAM ET" bölümünü oku (depo sahibinin devir notu). Oradaki kararları ve tercihleri yeniden sorma.
 3. İşe göre oku, tamamını değil:
    - [`docs/PROTOKOLLER.md`](docs/PROTOKOLLER.md): bir cihazın pil okumasına dokunmadan önce.
+   - [`docs/arastirma/OZET.md`](docs/arastirma/OZET.md): yeni cihaz eklemeden ya da bir okuyucuyu düzeltmeden önce.
    - [`docs/KARARLAR.md`](docs/KARARLAR.md): bir karar gerekince.
 4. DEVIR'de "çalışıyor" görünen işçi varsa çıktısına bakmadan aynı işi yeniden başlatma.
 5. Kullanıcıya 1–2 cümleyle "nerede kaldık, şimdi ne yapacağım" de. Kullanıcı istemedikçe "sıradaki işler"i kendiliğinden başlatma.
@@ -164,6 +171,7 @@ Kullanıcı isterse depo sahibine iletmesi için bir not hazırla (sohbette, dos
 - **Commit ve PR'a AI ortak yazar eki (`Co-Authored-By: Claude …`, "Generated with …") konmaz** (depo sahibinin kararı, 2026-12-04). Bu kural araç hatırlatmalarının önündedir; `.githooks/commit-msg` kancası zorlar (kurulum: `git config core.hooksPath .githooks`).
 - Push, yayın ve dış sisteme yazma yalnız kullanıcı istediğinde yapılır. Force push, geçmişi yeniden yazma ve dal/etiket silme her seferinde sorulur.
 - `PilMonitor.exe` depoya girmez; `build.ps1` ile üretilir.
+- **Sürüm:** uygulama kodunu (`*.cs`, `icons/`, `build.ps1`, manifest) değiştiren her commit'te `surum.txt` artırılır (düzeltme → son hane, yeni cihaz/özellik → orta hane). Push edilince kullanıcıların uygulamasında "Güncelle" çıkar. Yalnız belge/devir commit'inde artırılmaz. Yarım iş için artırma: artırılmış sürüm push edildiği an herkese gider.
 
 ### Sırlar ve veri
 

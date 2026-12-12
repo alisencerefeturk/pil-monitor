@@ -34,6 +34,8 @@ Ayrıntılar ve kaynaklar: [docs/PROTOKOLLER.md](docs/PROTOKOLLER.md). Hepsi yal
 - Tıklayınca macOS "Piller" tarzı açılır pencere; kapalı cihazın son okunan değeri soluk gösterilir.
 - %20 altı düşük pil ve "şarj tamamlandı" bildirimleri.
 - Windows ile başlat seçeneği (tepsi menüsü).
+- İkinci ekran: Windows tepsi simgelerini yalnız ana ekranda gösterir. Tepsi menüsü → **Görev çubuğunda simge** → istediğiniz ekranı seçin; simge o ekranın görev çubuğuna, saatin soluna yerleşir (sürükleyerek yeri değişir). Pencere her ekranın ölçeğinde keskin açılır.
+- Güncelleme: uygulama 6 saatte bir GitHub'daki `surum.txt`'ye bakar; yeni sürüm varsa tepside ve pencerenin altında **Güncelle** çıkar. Tıklayınca kaynak kod indirilir, bu bilgisayarda derlenir ve uygulama yeniden başlar (derleme başarısızsa eski sürüm kalır). Git klonunda `git pull` kullanılır. Komut satırından: `PilMonitor.exe --update`.
 
 ## Kurulum
 
@@ -52,6 +54,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\detect.ps1 -Dump    
 ```
 
 Kaldırma: `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall -Purge`, ardından klasörü silin.
+
+> Bu sürümden önce kurduysanız güncelleme düğmesi sizde yok: bir kez elle güncelleyin (klasörde `git pull`, sonra `install.ps1`). Sonrakiler düğmeyle gelir.
 
 ## Geliştirme
 

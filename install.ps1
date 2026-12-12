@@ -28,7 +28,8 @@ try {
         }
         if ($Purge) {
             Remove-Item (Join-Path $env:APPDATA 'PilMonitor') -Recurse -Force -ErrorAction SilentlyContinue
-            Write-Step 'Kayıtlı son durumlar silindi (%APPDATA%\PilMonitor).'
+            Remove-Item (Join-Path $env:LOCALAPPDATA 'PilMonitor') -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Step 'Kayıtlı son durumlar, ayarlar ve güncelleme dosyaları silindi (%APPDATA%\PilMonitor, %LOCALAPPDATA%\PilMonitor).'
         }
         Write-Step 'Kaldırma tamam. Klasörü silmek yeterli; başka iz yok.'
         exit 0
