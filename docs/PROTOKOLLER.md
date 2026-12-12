@@ -34,11 +34,16 @@ Her cihazın pil bilgisini nereden ve nasıl okuduğumuz. Bayt indeksleri, okuna
 
 - Dongle `3151:5026`, arayüz `MI_02` (UsagePage `0xFFFF`, Usage 2, feature uzunluğu 65, rapor kimliği yok).
 - `SetFeature [0, 0xF7]`, ardından `GetFeature`. Rapor kimliği baytından sonra: `[1]` = klavye yüzdesi, `[3]==0` = çevrimiçi, `[6]` 1/3 = klavye eşli. Örnek: `00-49-64-00-01-01-01-00` → %73.
-- Protokolde şarj bilgisi yok. Aynı VID'li başka PID'li kablolu klavye arayüzü varsa "şarjda" sayılır (**doğrulanmadı**).
+- Cevapta şarj bayrağı yok (2026-12-05, kablo tak/çıkar denemesi): `[7]` hep `FF` kaldı, `MI_01&COL05` girdi arayüzü hiç rapor göndermedi.
+- Kablo takılınca `[1]` ~25 puan sıçrıyor (ör. %69 → %94), çıkarınca geri düşüyor (%95 → %72). Şarjdayken okunan yüzde gerçekten yüksektir. PilMonitor iki okuma arasında ≥10 puan artışı "şarjda", ≥10 puan düşüşü "şarjda değil" sayar; durum `son-durum.txt`'den (3 saate kadar) geri yüklenir. Sınır: uygulama ilk kez şarj sırasında açılırsa ya da pil neredeyse doluyken takılırsa sıçrama görülmez.
+- USB modu: klavye kendi başına `3151:5030` olarak görünür (`MI_00` klavye, `MI_02` 65 baytlık özellik raporu), alıcı `[3]=1` (çevrimdışı) der. `5030`'un `MI_02`'si `F7`'ye yalnız komutu geri yansıtır (`00-F7-00…`), pil vermez. Bu modda alıcının son değeri gösterilir, cihaz "şarjda · USB modunda" sayılır.
 
-## Windows Bluetooth pili (Game Deck vb.)
+## Windows Bluetooth pili (Game Deck, ttec Dynamite Quattro vb.)
 
 - WMI `Win32_PnPEntity.GetDeviceProperties`: `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` = pil yüzdesi, `{83DA6326-97A6-4088-9453-A1923F573B29} 15` = bağlı.
+- Her özellik **ayrı çağrıyla** istenir: istenen anahtarlardan biri boşsa (cihaz düğümünde pil yok, BLE cihazda sınıf yok) bütün çağrı "Not found" ile düşer ve "bağlı" bilgisi de kaybolur (2026-12-06).
+- Klasik Bluetooth hoparlör/kulaklıkların çoğu pilini eller serbest (HFP) profiliyle bildirir. Windows bu değeri cihaz düğümünde (`BTHENUM\DEV_<adres>`) değil, "Hands-Free AG" düğümünde tutar: `BTHENUM\{0000111E-…}…\…&<adres>_C…`. Cihaz düğümünde pil yoksa aynı adresli HF düğümündeki değer alınır. Apple (`VID&0001004C`) atlanır, AirPods BLE'den okunur. ttec Dynamite Quattro'da doğrulandı (Windows %70/%80 = PilMonitor).
+- Tür: sınıf kodu (`DEVPKEY_Bluetooth_ClassOfDevice`, `{2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} 10`) ses/görüntü ise kulaklık; alt sınıf 5 (hoparlör) ya da adında hoparlör geçerse `speaker`. Mikrofonlu hoparlörler kendini kulaklık (alt sınıf 1) diye tanıtır: Dynamite Quattro `0x240404`.
 - Şarj bilgisi yok (`ChargeKnown = false`).
 
 ## Kapalı cihazlar
@@ -132,4 +137,4 @@ Aşağıdakiler gerçek cihazda **denenmedi** (`tools/detect.ps1`'de `test-edilm
 
 ## Eklenmeyenler
 
-Razer kulaklıklar (BlackShark V2 Pro, Barracuda X: belgelenmiş/salt okuma yolu yok), Switch kollarını tam rapora alma (yazma ister), Corsair Bragi cihazları ve fare/klavyeleri, Kingston Cloud II, Cloud Flight, G Pro X 2, Arctis Pro Wireless, Logitech HID++ 1.0. Bluetooth kulaklık/kulak içi kulaklıkların çoğu (Sony, Bose, Jabra, Samsung …) pilini Windows'a bildirir ve genel yoldan zaten görünür.
+Razer kulaklıklar (BlackShark V2 Pro, Barracuda X: belgelenmiş/salt okuma yolu yok), Switch kollarını tam rapora alma (yazma ister), Corsair Bragi cihazları ve fare/klavyeleri, Kingston Cloud II, Cloud Flight, G Pro X 2, Arctis Pro Wireless, Logitech HID++ 1.0. Bluetooth kulaklık/kulak içi kulaklıkların çoğu (Sony, Bose, Jabra, Samsung …) pilini Windows'a bildirir (çoğu eller serbest profiliyle) ve genel yoldan görünür.

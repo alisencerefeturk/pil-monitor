@@ -68,7 +68,8 @@ Add-Dev '1B1C' @('0A64', '0A3E') 'Corsair Virtuoso XT / SE' 'test-edilmedi' ''
 Add-Dev '1532' @('007A', '007B', '0083', '007C', '007D', '0072', '0073', '00B6', '00B7', '00C2', '00C3', '00C4', '00C5', '00AA', '00AB', '00B9', '00A5', '00A6', '00C0', '00C1', '008F', '0090', '00A7', '00A8', '00AF', '00B0', '0086', '0088', '0080', '0077', '0094', '00B3') 'Razer kablosuz fare' 'test-edilmedi' ''
 Add-Dev '1532' @('0258', '0271', '0292', '0290', '0298', '0296', '02BA', '02D5', '02D2', '025A', '025C') 'Razer kablosuz klavye' 'test-edilmedi' ''
 # Attack Shark
-Add-Dev '3151' @('5026') 'Attack Shark 2.4 GHz alıcı (X82 Pro HE vb.)' 'dogrulandi' 'Şarj durumu protokolde yok.'
+Add-Dev '3151' @('5026') 'Attack Shark 2.4 GHz alıcı (X82 Pro HE vb.)' 'dogrulandi' 'Şarj, kablo takılınca yüzdedeki sıçramadan anlaşılır.'
+Add-Dev '3151' @('5030') 'Attack Shark X82 Pro HE (USB modu)' 'dogrulandi' 'Pil alıcıdan okunur; USB modunda son okunan değer gösterilir.'
 
 $AppleModels = @{ '2002' = 'AirPods'; '200F' = 'AirPods 2'; '2013' = 'AirPods 3'; '2019' = 'AirPods 4'; '201B' = 'AirPods 4 ANC'; '200E' = 'AirPods Pro'; '2014' = 'AirPods Pro 2'; '2024' = 'AirPods Pro 2 (USB-C)'; '2027' = 'AirPods Pro 3'; '200A' = 'AirPods Max'; '201F' = 'AirPods Max (USB-C)' }
 $VendorNames = @{ '046D' = 'Logitech'; '1038' = 'SteelSeries'; '054C' = 'Sony'; '057E' = 'Nintendo'; '045E' = 'Microsoft'; '1532' = 'Razer'; '1B1C' = 'Corsair'; '03F0' = 'HP/HyperX'; '0951' = 'Kingston/HyperX'; '3151' = 'Attack Shark'; '004C' = 'Apple'; '2DC8' = '8BitDo'; '0B05' = 'ASUS'; '1E7D' = 'ROCCAT/Turtle Beach'; '10F5' = 'Turtle Beach'; '258A' = 'Glorious/SinoWealth'; '373B' = 'Pulsar'; '3554' = 'VXE/ATK'; '1915' = 'Nordic (çeşitli markalar)'; '0B0E' = 'Jabra' }
@@ -99,10 +100,18 @@ foreach ($d in Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue) {
 
 # Pilini Windows'a bildiren Bluetooth cihazları (genel yol: Ayarlar > Bluetooth'ta yüzde görünen her cihaz).
 $bk = '{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2'; $ck = '{83DA6326-97A6-4088-9453-A1923F573B29} 15'
+# Speakers/headsets that report over the hands-free profile: Windows keeps the value on the "Hands-Free AG" node.
+$hfBat = @{}
+foreach ($h in Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.InstanceId -like 'BTHENUM\{0000111E-*' -and $_.InstanceId -notlike '*VID&0001004C*' }) {
+    if ($h.InstanceId -notmatch '&([0-9A-F]{12})_C[0-9A-F]+$') { continue }
+    $hb = (Get-PnpDeviceProperty -InstanceId $h.InstanceId -KeyName $bk -ErrorAction SilentlyContinue).Data
+    if ($hb -is [byte] -or $hb -is [int] -or $hb -is [uint32]) { $hfBat[$Matches[1].ToUpper()] = $hb }
+}
 foreach ($d in Get-PnpDevice -PresentOnly -Class Bluetooth -ErrorAction SilentlyContinue) {
     if ($d.InstanceId -notmatch '^(BTHLE|BTHENUM)\\DEV_([0-9A-F]{12})') { continue }
     $mac = $Matches[2].ToUpper()
     $b = (Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $bk -ErrorAction SilentlyContinue).Data
+    if ($null -eq $b -and $hfBat.ContainsKey($mac)) { $b = $hfBat[$mac] }
     $c = (Get-PnpDeviceProperty -InstanceId $d.InstanceId -KeyName $ck -ErrorAction SilentlyContinue).Data
     if ($b -is [byte] -or $b -is [int] -or $b -is [uint32]) {
         $found["win:$($d.InstanceId)"] = [pscustomobject]@{ Cihaz = $d.FriendlyName; VidPid = '-'; Baglanti = 'Bluetooth'; Destek = 'dogrulandi'; Not = "Windows pil özelliği: %$b$(if ($c -ne $true) { ' (şu an bağlı değil)' })" }

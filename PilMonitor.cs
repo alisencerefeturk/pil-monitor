@@ -485,14 +485,52 @@ namespace PilMonitor
     // ------------------------------------------------------------------ Attack Shark klavye (2.4 GHz alıcı)
     // Attack Shark Driver v4'teki yöntem: alıcının 3. arayüzüne (UsagePage 0xFFFF, Usage 2, 65 baytlık özellik raporu)
     // F7 yaz, sonra özellik raporunu oku. Yanıt (rapor kimliği hariç): [1] klavye pili %, [3]==0 klavye çevrimiçi,
-    // [6] 1=klavye 2=mouse 3=ikisi eşli. Bu protokol şarj durumu vermiyor; klavye kabloyla takılıysa (aynı VID,
-    // başka PID'li klavye arayüzü görünür) şarj oluyor sayılır.
+    // [6] 1=klavye 2=mouse 3=ikisi eşli. The reply has no charging flag (checked 2026-12-05 by plugging/unplugging),
+    // but the keyboard's reading jumps ~+25 points the moment a cable is plugged in and drops back when unplugged,
+    // so a jump of JumpPts or more between two readings marks the charging state. The jump must be confirmed by the
+    // next reading: while the keyboard reconnects (e.g. leaving USB mode) the dongle reports 0 % for ~15 s.
+    // USB mode: the keyboard shows up as its own USB device (PID 5030) and the dongle reports it offline; its own
+    // vendor interface does not answer F7, so the last dongle reading is shown and the keyboard counts as charging.
     public static class AttackShark
     {
         static readonly ushort[] DonglePids = { 0x5026 };
+        static readonly ushort[] WiredPids = { 0x5030 };
+        const int JumpPts = 10;
+
+        static readonly object gate = new object();
+        static int lastPct = -1, pendingPct = -1; static bool charging;
+
+        /// <summary>Last known state from the saved memory, so a restart while charging keeps the charging mark.</summary>
+        public static void Seed(int percent, bool wasCharging, DateTime updated)
+        {
+            lock (gate)
+            {
+                if (lastPct >= 0 || percent < 1 || percent > 100 || (DateTime.Now - updated).TotalHours > 3) return;
+                lastPct = percent; charging = wasCharging;
+            }
+        }
+
+        // Called under gate. A change of JumpPts or more is taken only when the next reading agrees with it.
+        static void Track(int pct)
+        {
+            if (lastPct < 0) { lastPct = pct; return; }
+            int d = pct - lastPct;
+            if (Math.Abs(d) < JumpPts) { lastPct = pct; pendingPct = -1; return; }
+            if (pendingPct >= 0 && Math.Abs(pct - pendingPct) <= 3) { charging = d > 0; lastPct = pct; pendingPct = -1; }
+            else pendingPct = pct;
+        }
+
+        static DeviceStatus NewStatus()
+        {
+            var st = new DeviceStatus();
+            st.Key = "as:kb"; st.Name = "Attack Shark X82 Pro HE"; st.Kind = "keyboard"; st.Icon = "x82-pro-he"; st.Updated = DateTime.Now; // kullanıcı modeli doğruladı (2026-12-04)
+            return st;
+        }
 
         public static void Poll(List<HidInfo> hids, List<DeviceStatus> outList)
         {
+            bool usbMode = hids.Any(x => x.Vid == 0x3151 && WiredPids.Contains(x.Pid) && x.UsagePage == 0x01 && x.Usage == 0x06);
+            bool added = false;
             foreach (var hi in hids.Where(x => x.Vid == 0x3151 && DonglePids.Contains(x.Pid) && x.UsagePage == 0xFFFF && x.Usage == 0x02 && x.FeatLen >= 9))
             {
                 byte[] r = null;
@@ -513,13 +551,34 @@ namespace PilMonitor
                 if (r == null || r.Length < 9) continue;
                 int pair = r[6];
                 if (pair != 1 && pair != 3) continue;
-                var st = new DeviceStatus();
-                st.Key = "as:kb"; st.Name = "Attack Shark X82 Pro HE"; st.Kind = "keyboard"; st.Icon = "x82-pro-he"; st.Updated = DateTime.Now; // kullanıcı modeli doğruladı (2026-12-04)
-                st.Connected = r[3] == 0;
-                if (st.Connected && r[1] <= 100) st.Percent = r[1];
-                bool wired = hids.Any(x => x.Vid == 0x3151 && !DonglePids.Contains(x.Pid) && x.UsagePage == 0x01 && x.Usage == 0x06);
-                st.ChargeKnown = wired; st.Charging = wired;
-                if (!st.Connected) st.Detail = "uyku modunda / kapalı";
+                var st = NewStatus();
+                bool online = r[3] == 0;
+                int pct = r[1] >= 1 && r[1] <= 100 ? r[1] : -1;   // 0 = no reading yet (reconnecting)
+                lock (gate)
+                {
+                    if (online && pct >= 0) Track(pct);
+                    if (usbMode)
+                    {
+                        // The dongle keeps the last value it heard while the keyboard is on the cable.
+                        st.Connected = true; st.Charging = true; st.Detail = "USB modunda";
+                        st.Percent = pct >= 0 ? pct : lastPct;
+                    }
+                    else
+                    {
+                        st.Connected = online; st.Charging = online && charging;
+                        if (online) st.Percent = lastPct;
+                        else st.Detail = "uyku modunda / kapalı";
+                    }
+                }
+                outList.Add(st);
+                added = true;
+            }
+            if (!added && usbMode)
+            {
+                // On the cable without the dongle plugged in: no reading at all, show the last known value.
+                var st = NewStatus();
+                st.Connected = true; st.Charging = true; st.Detail = "USB modunda";
+                lock (gate) st.Percent = lastPct;
                 outList.Add(st);
             }
         }
@@ -646,9 +705,62 @@ namespace PilMonitor
     {
         const string BatKey = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
         const string ConnKey = "{83DA6326-97A6-4088-9453-A1923F573B29} 15";
+        const string CodKey = "{2BD67D8B-8BEB-48D5-87E0-6CDA3428040A} 10";   // Bluetooth class of device
+        // Classic Bluetooth speakers/headsets often report their battery over the hands-free profile; Windows then keeps
+        // the value on the "Hands-Free AG" node (BTHENUM\{0000111E-…}\…&<address>_C…), not on the device node.
+        static readonly System.Text.RegularExpressions.Regex HfAddr = new System.Text.RegularExpressions.Regex(@"&([0-9A-F]{12})_C[0-9A-F]+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        static readonly System.Text.RegularExpressions.Regex SpeakerName = new System.Text.RegularExpressions.Regex(@"speaker|hoparl|soundbar|boombox|soundlink|soundcore|dynamite", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        // One call per key: when a requested key is empty (e.g. no battery on the device node, no class of device on a
+        // BLE device) the whole call fails with "Not found", which used to hide the connected flag as well.
+        static Dictionary<string, object> Props(ManagementObject o, params string[] keys)
+        {
+            var r = new Dictionary<string, object>();
+            foreach (var k in keys)
+            {
+                try
+                {
+                    var inp = o.GetMethodParameters("GetDeviceProperties");
+                    inp["devicePropertyKeys"] = new string[] { k };
+                    var res = o.InvokeMethod("GetDeviceProperties", inp, null);
+                    var props = res["deviceProperties"] as ManagementBaseObject[];
+                    if (props != null && props.Length > 0) r[k] = props[0]["Data"];   // KeyName may come back as a DEVPKEY_ name
+                }
+                catch { }
+            }
+            return r;
+        }
+
+        static int Battery(Dictionary<string, object> p)
+        {
+            object d;
+            if (!p.TryGetValue(BatKey, out d) || !(d is byte || d is sbyte || d is short || d is ushort || d is int || d is uint)) return -1;
+            int b = Convert.ToInt32(d);
+            return b >= 0 && b <= 100 ? b : -1;
+        }
 
         public static void Poll(List<DeviceStatus> outList)
         {
+            // Battery from hands-free nodes, by device address.
+            var hf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using (var s = new ManagementObjectSearcher(@"SELECT DeviceID FROM Win32_PnPEntity WHERE DeviceID LIKE 'BTHENUM\\{0000111E%'"))
+                foreach (ManagementObject o in s.Get())
+                {
+                    try
+                    {
+                        string hid = (string)o["DeviceID"] ?? "";
+                        if (hid.IndexOf("VID&0001004C", StringComparison.OrdinalIgnoreCase) >= 0) continue;   // Apple: AirPods come from BLE
+                        var m = HfAddr.Match(hid);
+                        if (!m.Success) continue;
+                        int b = Battery(Props(o, BatKey));
+                        if (b >= 0) hf[m.Groups[1].Value] = b;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
             try
             {
                 using (var s = new ManagementObjectSearcher("SELECT DeviceID, Name FROM Win32_PnPEntity WHERE PNPClass = 'Bluetooth'"))
@@ -660,24 +772,21 @@ namespace PilMonitor
                     {
                         string id = (string)o["DeviceID"];
                         if (id == null || !(id.StartsWith(@"BTHLE\DEV_") || id.StartsWith(@"BTHENUM\DEV_"))) continue;
-                        var inp = o.GetMethodParameters("GetDeviceProperties");
-                        inp["devicePropertyKeys"] = new string[] { BatKey, ConnKey };
-                        var res = o.InvokeMethod("GetDeviceProperties", inp, null);
-                        var props = res["deviceProperties"] as ManagementBaseObject[];
-                        if (props == null) continue;
-                        int bat = -1; bool conn = false;
-                        foreach (var p in props)
-                        {
-                            string k = (string)p["KeyName"];
-                            object d = p["Data"];
-                            if (k == BatKey && (d is byte || d is sbyte || d is short || d is ushort || d is int || d is uint)) bat = Convert.ToInt32(d);
-                            else if (k == ConnKey && d is bool) conn = (bool)d;
-                        }
-                        if (bat < 0 || bat > 100 || !conn) continue;
+                        var p = Props(o, BatKey, ConnKey, CodKey);
+                        object c; bool conn = p.TryGetValue(ConnKey, out c) && c is bool && (bool)c;
+                        if (!conn) continue;
+                        int bat = Battery(p);
+                        int at = id.IndexOf("DEV_") + 4; int hb;
+                        if (bat < 0 && id.Length >= at + 12 && hf.TryGetValue(id.Substring(at, 12), out hb)) bat = hb;
+                        if (bat < 0) continue;
                         var st = new DeviceStatus();
                         st.Key = "win:" + id; st.Name = (string)o["Name"]; st.Kind = "other";
                         st.Percent = bat; st.Connected = true; st.Updated = DateTime.Now;
                         st.ChargeKnown = false; // Windows'un pil özelliği şarj durumunu vermiyor
+                        object cod; uint cv = p.TryGetValue(CodKey, out cod) && cod is uint ? (uint)cod : 0;
+                        // Audio/video major class: minor 5 = loudspeaker; speakers with a microphone often claim 1 (headset).
+                        if (((cv >> 8) & 0x1F) == 4)
+                            st.Kind = ((cv >> 2) & 0x3F) == 5 || SpeakerName.IsMatch(st.Name) ? "speaker" : "headset";
                         if (st.Name == "Game Deck") { st.Icon = "gamedeck"; st.Kind = "deck"; }
                         outList.Add(st);
                     }
@@ -764,6 +873,7 @@ namespace PilMonitor
             lock (runLock)
             {
                 var t0 = DateTime.UtcNow;
+                if (memory == null) memory = LoadMemory();   // before the first poll: readers may seed from it
                 var todo = Sources.Where(s => only == null || only.Contains(s.Name)).ToArray();
                 if (todo.Length > 0)
                 {
@@ -814,7 +924,7 @@ namespace PilMonitor
                 if (list.Any(d => d.Key.StartsWith("win:") && d.Name.IndexOf("Xbox", StringComparison.OrdinalIgnoreCase) >= 0))
                     list.RemoveAll(d => d.Key.StartsWith("xi:") && d.Kind == "pad");
                 Safe(() => list = Remember(list));
-                string[] order = { "mouse", "keyboard", "headset", "pad", "earbuds", "deck", "other" };
+                string[] order = { "mouse", "keyboard", "headset", "pad", "earbuds", "speaker", "deck", "other" };
                 list = list.OrderBy(d => Array.IndexOf(order, d.Kind)).ThenBy(d => d.Name).ToList();
                 lock (gate) last = list;
                 LastMs = (int)(DateTime.UtcNow - t0).TotalMilliseconds;
@@ -876,6 +986,7 @@ namespace PilMonitor
                     d.Key = p[0]; d.Name = p[1]; d.Kind = p[2]; d.Icon = p[3]; d.Percent = int.Parse(p[4]);
                     d.Charging = p[5] == "1"; d.Full = p[6] == "1"; d.Rechargeable = p[7] == "1"; d.Updated = new DateTime(long.Parse(p[8]));
                     m[d.Key] = d;
+                    if (d.Key == "as:kb") AttackShark.Seed(d.Percent, d.Charging, d.Updated);
                 }
             }
             catch { }
@@ -1125,7 +1236,7 @@ namespace PilMonitor
 
         static string Short(string n)
         {
-            n = n.Replace("Logitech ", "").Replace(" LIGHTSPEED", "").Replace("Arctis Nova 7 Gen 2", "Arctis Nova 7").Replace("Attack Shark ", "");
+            n = n.Replace("Logitech ", "").Replace(" LIGHTSPEED", "").Replace("Arctis Nova 7 Gen 2", "Arctis Nova 7").Replace("Attack Shark ", "").Replace("ttec ", "");
             return n;
         }
 
@@ -1518,7 +1629,7 @@ namespace PilMonitor
 
         static string Short(string n)
         {
-            n = n.Replace("Logitech ", "").Replace(" LIGHTSPEED", "").Replace("Arctis Nova 7 Gen 2", "Arctis");
+            n = n.Replace("Logitech ", "").Replace(" LIGHTSPEED", "").Replace("Arctis Nova 7 Gen 2", "Arctis").Replace("ttec ", "");
             return n.Length > 12 ? n.Substring(0, 12) : n;
         }
 
@@ -1609,6 +1720,7 @@ namespace PilMonitor
                 ap.Parts.Add(new SubBattery("Sol", 90, false)); ap.Parts.Add(new SubBattery("Sağ", 100, false)); ap.Parts.Add(new SubBattery("Kutu", 60, true));
                 l.Add(ap);
                 var gd = mk("Game Deck", "deck", 55, false, false); gd.Icon = "gamedeck"; gd.ChargeKnown = false; l.Add(gd);
+                var sp = mk("ttec Dynamite Quattro", "speaker", 80, false, false); sp.ChargeKnown = false; l.Add(sp);
                 var pop = new Popup(); pop.UpdatedAt = DateTime.Now; pop.SetItems(l);
                 using (var bmp = new Bitmap(pop.Width * 2, pop.Height * 2))
                 using (var g = Graphics.FromImage(bmp))
